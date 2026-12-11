@@ -75,7 +75,7 @@ setInterval(()=>{const W=wins.htmlplayer,on=!!(S.set.hpBoost&&W?.el?.isConnected
  addEventListener('pointerdown',e=>{if(strip.classList.contains('show')&&!XP&&!e.target.closest('#vdstrip,#viewbtn'))hideStrip()},true);
  const _vb=vdBtn;vdBtn=function(){_vb();const v=$('#viewbtn');if(!v)return;v.querySelector('.tv-n')?.remove();if(S.vds.length>1)v.append(el('span',{className:'tv-n',textContent:String(VD+1)}));v.title='Task view and desktops (Alt+T)';v.ariaLabel='Task view and desktops, on '+S.vds[VD]};vdBtn()}
 /* ================= v16: updates and automatic backups ================= */
-const VOID_BUILD='2026.12.11.98';const VOID_TAG='';
+const VOID_BUILD='2026.12.11.99';const VOID_TAG='';
 const buildOf=html=>(String(html).match(/const VOID_BUILD='([^']+)'/)||[])[1]||null;
 /* ---------- updates ---------- */
 function installUpdate(){pickFile('.html,.htm',async(name,html)=>{
@@ -94,27 +94,34 @@ function updateHowTo(name,nb){const d=el('div',{className:'up-how'});d.append(el
 async function rollbackUpdate(){if(!window.voidHost?.rollback)return;if(!confirm('Go back to the previous version of VOID OS? Your files and settings stay as they are now.'))return;const r=await window.voidHost.rollback().catch(()=>null);if(!r?.ok)return toast(r?.error||'There is no previous version to go back to');flushSave(()=>location.reload())}
 function flushSave(then){save(false);setTimeout(then,700)}
 /* ---------- backups ---------- */
-const BK_PRE='void-bk:';
+const BK_PRE='void-bk:',BKB='void-bkblob:';
 const bkReq=(mode,fn)=>new Promise((ok,no)=>{if(!idb)return no(new Error('Backups need browser storage, which is turned off'));try{const t=idb.transaction('kv',mode),st=t.objectStore('kv'),q=fn(st);t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||new Error('Storage error'))}catch(e){no(e)}});
 async function bkList(){const keys=await bkReq('readonly',st=>st.getAllKeys()).catch(()=>[]);const ks=(keys||[]).filter(k=>typeof k==='string'&&k.startsWith(BK_PRE)).sort().reverse();
  const metas=await Promise.all(ks.map(k=>bkReq('readonly',st=>st.get(k)).then(v=>({key:k,...(v?.meta||{})})).catch(()=>({key:k}))));return metas}
-function bkJson(full){const big=new Set();return JSON.stringify(S,function(k,v){if(!full&&k==='text'&&typeof v==='string'&&v.length>BIGF&&this&&this.id!=null&&'name'in this){big.add(this.id);return REFP+KEY+'#f'+this.id}return v})}
-async function bkMake(reason='Automatic'){const full=!!S.set.bkFull,json=bkJson(full),t=Date.now(),key=BK_PRE+new Date(t).toISOString();
- await quotaRefresh(true);if(BQ.quota&&BQ.quota-BQ.usage<json.length*2.5)throw new Error('Not enough browser storage left for a backup. Delete some files or old backups first.');
- const meta={t,reason,files:S.files.length,size:json.length,full,build:VOID_BUILD};await bkReq('readwrite',st=>st.put({meta,json},key));
+/* a backup keeps its own copy of each big file (shared between backups when the content is the same), so restoring brings back the old version and not the current one */
+function bkJson(full,refs){return JSON.stringify(S,function(k,v){if(!full&&k==='text'&&typeof v==='string'&&v.length>BIGF&&this&&this.id!=null&&'name'in this){return REFP+((refs&&refs.get(this))||KEY+'#f'+this.id)}return v})}
+const bkBigFiles=()=>[...S.files,...(S.trash||[]).flatMap(t=>t.files||[])].filter(f=>f&&typeof f.text==='string'&&f.text.length>BIGF&&f.id!=null&&'name'in f);
+async function bkHash(text){try{return[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('')}catch{let h=5381;for(let i=0;i<text.length;i++)h=(h*33^text.charCodeAt(i))>>>0;return'w'+h.toString(16)+'-'+text.length}}
+async function bkGc(){const L=await bkList(),used=new Set(L.flatMap(b=>b.blobs||[])),keys=await bkReq('readonly',st=>st.getAllKeys()).catch(()=>[]),dead=(keys||[]).filter(k=>typeof k==='string'&&k.startsWith(BKB)&&!used.has(k));if(dead.length)await bkReq('readwrite',st=>{for(const k of dead)st.delete(k)}).catch(()=>{})}
+async function bkMake(reason='Automatic'){const full=!!S.set.bkFull,t=Date.now(),key=BK_PRE+new Date(t).toISOString();
+ const refs=new Map(),blobs=new Map();if(!full)for(const f of bkBigFiles()){const bk=BKB+await bkHash(f.text);refs.set(f,bk);blobs.set(bk,f.text)}
+ const json=bkJson(full,refs),fresh=[];for(const[bk,tx]of blobs)if(!await bkReq('readonly',st=>st.getKey(bk)).catch(()=>null))fresh.push([bk,tx]);
+ const blobBytes=[...blobs.values()].reduce((a,x)=>a+x.length,0),newBytes=fresh.reduce((a,[,x])=>a+x.length,0);
+ await quotaRefresh(true);if(BQ.quota&&BQ.quota-BQ.usage<(json.length+newBytes)*2.5)throw new Error('Not enough browser storage left for a backup. Delete some files or old backups first.');
+ const meta={t,reason,files:S.files.length,size:json.length+blobBytes,full,build:VOID_BUILD,blobs:[...blobs.keys()]};await bkReq('readwrite',st=>{for(const[bk,tx]of fresh)st.put(tx,bk);return st.put({meta,json},key)});
  S.bkLast=t;save(false);await bkPrune();
  if(window.voidHost?.saveBackup)window.voidHost.saveBackup('VOID OS backup '+new Date(t).toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json',json,+S.set.bkKeep||5).catch(()=>{});return key}
 async function bkPrune(){await quotaRefresh();const L=await bkList(),keep=+S.set.bkKeep||5;const auto=L.filter(b=>b.reason!=='Manual'&&!String(b.reason||'').startsWith('Before')),drop=[...auto.slice(keep),...L.filter(b=>!auto.includes(b)).slice(keep)];
  {/* backups together may use at most a fifth of the browser's allowance (between 50 MB and 2 GB); the newest one is always kept */const cap=Math.min(2e9,Math.max(5e7,(BQ.quota||5e8)*.2));let sum=0;for(const b of L){if(drop.includes(b))continue;sum+=(b.size||0)*2;if(sum>cap&&b!==L[0])drop.push(b)}}
- if(drop.length)await bkReq('readwrite',st=>{for(const b of drop)st.delete(b.key)}).catch(()=>{})}
+ if(drop.length)await bkReq('readwrite',st=>{for(const b of drop)st.delete(b.key)}).catch(()=>{});await bkGc()}
 function bkValid(d){return d&&Array.isArray(d.files)&&d.files.every(f=>f&&typeof f.name==='string'&&typeof f.text==='string')&&(!d.folders||Array.isArray(d.folders))}
 async function bkRestore(key){const v=await bkReq('readonly',st=>st.get(key)).catch(()=>null);let d;try{d=JSON.parse(v?.json)}catch{}if(!bkValid(d))return toast('This backup could not be read');
  if(!confirm('Restore the backup from '+new Date(v.meta.t).toLocaleString()+'?\n\nEverything changes back to how it was then. A backup of how things are right now is made first, so you can undo this.'))return;
- try{await bkMake('Before restoring a backup')}catch{}
+ try{await bkMake('Before restoring a backup')}catch(e){if(!confirm('A backup of how things are now could not be made ('+String(e.message||e)+').\n\nRestore anyway? You would not be able to undo it.'))return}
  const n={...defaults(),...d,set:cleanPrefs(d.set)};await unpack(n);const lost=n.files.filter(f=>f.text==='').length;S=n;S.bkLast=Date.now();
  Object.keys(wins).forEach(k=>close(k));flushSave(()=>{toast('Backup restored'+(lost?'. '+lost+' big file'+(lost>1?'s were':' was')+' no longer available':'')+'. Restarting…');setTimeout(()=>location.reload(),600)})}
 async function bkDownload(key){const v=await bkReq('readonly',st=>st.get(key)).catch(()=>null);if(!v)return;let json=v.json;if(!v.meta?.full){const d=JSON.parse(json);await unpack(d);json=JSON.stringify(d)}download('void-os-backup-'+new Date(v.meta.t).toISOString().slice(0,10)+'.json',json)}
-async function bkDelete(key){await bkReq('readwrite',st=>st.delete(key)).catch(()=>{})}
+async function bkDelete(key){await bkReq('readwrite',st=>st.delete(key)).catch(()=>{});await bkGc()}
 /* automatic backup: a little while after you sign in, and then on the schedule you pick */
 {const due=()=>{if(S.set.autoBk===false||!idb||!signedIn)return false;const every={hour:36e5,day:864e5,week:6048e5}[S.set.bkEvery]||864e5;return Date.now()-(S.bkLast||0)>every};
  setInterval(()=>{if(due()&&!document.hidden)bkMake('Automatic').catch(()=>{})},60000);setTimeout(()=>{if(due())bkMake('Automatic').catch(()=>{})},20000)}

@@ -262,7 +262,12 @@ function drag(id,bar,grip){const W=wins[id],e0=W.el;
    rect=snBar(ev)||snapRect(ev.clientX,ev.clientY);g.style.display=rect?'block':'none';if(rect)Object.assign(g.style,{left:rect[0]+'px',top:rect[1]+'px',width:rect[2]+'px',height:rect[3]+'px'})},
   end(){g.style.display='none';snBarHide();if(moved&&rect){sfx('snap');place(W,...rect);snAssist(id,rect)}}}});
  track(grip,e=>{const w=e0.offsetWidth,h=e0.offsetHeight,x=e.clientX,y=e.clientY;W.restore=null;return{move(ev){e0.style.width=Math.max(280,w+ev.clientX-x)+'px';e0.style.height=Math.max(200,h+ev.clientY-y)+'px'}}})}
-addEventListener('resize',()=>{const A=area();for(const W of Object.values(wins)){const e=W.el;if(W.restore&&W.frac){const[f0,f1,f2,f3]=W.frac;Object.assign(e.style,{left:f0*A.w+'px',top:f1*A.h+'px',width:f2*A.w+'px',height:f3*A.h+'px'});continue}if(e.offsetLeft>A.w-80)e.style.left=Math.max(6,A.w-e.offsetWidth)+'px';if(e.offsetTop>A.h-38)e.style.top='6px';if(e.offsetWidth>A.w)e.style.width=A.w-12+'px';if(e.offsetHeight>A.h)e.style.height=A.h-8+'px'}});
+addEventListener('resize',()=>{const A=area();for(const W of Object.values(wins)){const e=W.el;if(W.restore&&W.frac){const[f0,f1,f2,f3]=W.frac;Object.assign(e.style,{left:f0*A.w+'px',top:f1*A.h+'px',width:f2*A.w+'px',height:f3*A.h+'px'});continue}/* shrink to fit first, then pull the whole window on screen; give back the old size once there is room again (only if the window was not resized in the meantime) */
+const cl=W.clamped,w0=e.offsetWidth,h0=e.offsetHeight;
+if(cl&&w0===cl.w&&h0===cl.h&&W.want&&W.want.w<=A.w-12&&W.want.h<=A.h-8){e.style.width=W.want.w+'px';e.style.height=W.want.h+'px';W.want=W.clamped=null}
+else if(cl&&(w0!==cl.w||h0!==cl.h)){W.want=W.clamped=null}
+if(e.offsetWidth>A.w-12||e.offsetHeight>A.h-8){if(!W.want)W.want={w:e.offsetWidth,h:e.offsetHeight};if(e.offsetWidth>A.w-12)e.style.width=Math.max(200,A.w-12)+'px';if(e.offsetHeight>A.h-8)e.style.height=Math.max(120,A.h-8)+'px';W.clamped={w:e.offsetWidth,h:e.offsetHeight}}
+e.style.left=Math.max(Math.min(6,A.w-e.offsetWidth),Math.min(e.offsetLeft,A.w-e.offsetWidth-6))+'px';e.style.top=Math.max(Math.min(6,A.h-e.offsetHeight),Math.min(e.offsetTop,A.h-e.offsetHeight-6))+'px'}});
 
 /* ---------- safe math ---------- */
 function math(src){const s=src.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/\s/g,'');let i=0;
