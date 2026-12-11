@@ -24,10 +24,7 @@ Rule of thumb: add new features as a new numbered file, and keep each file endin
 
 Installed copies check `VOID_OS.html` in this repository (see `UPD_URL` in `src/kernel/16-updater.js`) and install it when the build number is higher. Updates are **not** signed any more, so anyone who can push to this repository can push code to every install. Keep two-factor authentication on the GitHub account.
 
-### One-time bridge for builds before .98
-
-Builds .97 and older still demand a signature. Build .98 is the first that doesn't, so **.98 must be signed once** or those installs will refuse it:
-open `tools/sign-update.html`, choose `void-signing-key.json` and the built `VOID_OS.html`, and upload the downloaded `VOID_OS.html.sig` next to it. After that, `tools/sign-update.html`, `tools/sign.mjs` and the `.sig` file can be deleted.
+Copies of VOID OS older than build .98 still insist on a signature, so they will not auto-update to .98. To move one over, open the new `VOID_OS.html` directly (your files and settings are kept as long as it is opened from the same address). Every copy from .98 on updates normally.
 
 ## Releasing a new version
 

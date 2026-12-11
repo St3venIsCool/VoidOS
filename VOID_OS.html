@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <script id="void-boot">/* VOID OS updater: if a newer version was installed in this browser, start that one instead */
-(function(){var PK='BAcEn6Uwv9+cdmxcN1EiDnXm1pzMZpTtpQ0dMWC6NtSfD13njRtd8Uo9hne8Liz4vnMDYz9flhDne4VYNaL3sFg=';window.__voidPK=PK;window.__voidHandoff=false;function ver(h,g){try{if(typeof h!=='string'||typeof g!=='string'||!window.crypto||!crypto.subtle)return Promise.resolve(false);var u=function(x){return Uint8Array.from(atob(x.trim()),function(c){return c.charCodeAt(0)})};return crypto.subtle.importKey('raw',u(PK),{name:'ECDSA',namedCurve:'P-256'},false,['verify']).then(function(k){return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,u(g),new TextEncoder().encode(h))}).catch(function(){return false})}catch(e){return Promise.resolve(false)}}var MINE='2026.12.11.97';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
+(function(){var MINE='2026.12.11.98';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
  var want=null;try{want=localStorage.getItem('void-update-build')}catch(e){}if(!want||!newer(want,MINE)||sessionStorage.getItem('void-update-skip')==='1'||location.hash==='#safe')return;
  window.__voidHandoff=true;var done=false,fail=function(){if(done)return;done=true;try{sessionStorage.setItem('void-update-skip','1')}catch(e){}location.reload()};setTimeout(fail,8000);
- try{var r=indexedDB.open('void-os',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=fail;r.onsuccess=function(){try{var st=r.result.transaction('kv').objectStore('kv'),q=st.get('void-update-html'),g=st.get('void-update-sig');q.onerror=g.onerror=fail;g.onsuccess=function(){var h=q.result;if(typeof h!=='string'||h.indexOf('id="kernel"')<0)return fail();ver(h,g.result).then(function(ok){if(!ok)return fail();done=true;r.result.close();document.open();document.write(h);document.close()})}}catch(e){fail()}}}catch(e){fail()}})();
+ try{var r=indexedDB.open('void-os',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=fail;r.onsuccess=function(){try{var st=r.result.transaction('kv').objectStore('kv'),q=st.get('void-update-html');q.onerror=fail;q.onsuccess=function(){var h=q.result;if(typeof h!=='string'||h.indexOf('id="kernel"')<0)return fail();done=true;r.result.close();document.open();document.write(h);document.close()}}catch(e){fail()}}}catch(e){fail()}})();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
@@ -3231,7 +3231,7 @@ const idbGet=()=>new Promise((ok,no)=>{const q=idb.transaction('kv').objectStore
 function commit(){saveT=0;const outs=[],used=new Set();const json=JSON.stringify(S,function(k,v){if(k==='text'&&typeof v==='string'&&v.length>BIGF&&this&&this.id!=null&&'name'in this){const key=KEY+'#f'+this.id;used.add(key);if(bigDone.get(key)!==v)outs.push([key,v]);return REFP+key}return v});
   const gone=[...bigDone.keys()].filter(k=>!used.has(k));
  if(json.length+outs.reduce((n,o)=>n+o[1].length,0)>CAP&&diskUsed()>CAP){storageOK=false;return toast('Disk is full (10 GB). Delete some files to keep saving.')}
- chain=chain.then(()=>new Promise((ok,no)=>{const t=idb.transaction('kv','readwrite'),os=t.objectStore('kv');for(const[k,v]of outs)os.put(v,k);os.put(json,KEY);for(const k of gone)os.delete(k);t.oncomplete=()=>{for(const[k,v]of outs)bigDone.set(k,v);for(const k of gone)bigDone.delete(k);ok()};t.onerror=t.onabort=()=>no(t.error)})).then(()=>{storageOK=true;bc?.postMessage(1);try{localStorage.removeItem(KEY)}catch{}},()=>{storageOK=false;toast('Could not save. Export a backup.')})}
+ chain=chain.then(()=>new Promise((ok,no)=>{const t=idb.transaction('kv','readwrite'),os=t.objectStore('kv');for(const[k,v]of outs)os.put(v,k);os.put(json,KEY);for(const k of gone)os.delete(k);t.oncomplete=()=>{for(const[k,v]of outs)bigDone.set(k,v);for(const k of gone)bigDone.delete(k);ok()};t.onerror=t.onabort=()=>no(t.error)})).then(()=>{storageOK=true;bc?.postMessage(1);try{localStorage.removeItem(KEY)}catch{}quotaRefresh()},e=>{storageOK=false;toast(e&&e.name==='QuotaExceededError'?'Your browser is out of storage space, so VOID OS could not save. Delete some files or old backups.':'Could not save. Export a backup.')})}
 let onSave=()=>{};
 function save(redraw=true){
  if(redraw&&!save.q){save.q=1;const go=()=>{if(!save.q)return;save.q=0;onSave()};requestAnimationFrame(go);setTimeout(go,120)}
@@ -3240,6 +3240,12 @@ function save(redraw=true){
 try{navigator.storage?.persist?.()}catch{}
 addEventListener('pagehide',()=>{saveSession();if(saveT){clearTimeout(saveT);commit()}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){saveSession();if(saveT){clearTimeout(saveT);commit()}}});
 const diskUsed=()=>{let n=2000;for(const f of S.files)n+=f.text.length+f.name.length+60;for(const x of S.trash)for(const f of x.files)n+=f.text.length+f.name.length+60;return n};
+/* the real limit is what the browser lets this site store, not the 10 GB shown for the virtual disk */
+const BQ={usage:0,quota:0,at:0,warned:0};
+async function quotaRefresh(force){if(!force&&Date.now()-BQ.at<30000)return BQ;try{const e=await navigator.storage?.estimate?.();if(e&&e.quota){BQ.usage=e.usage||0;BQ.quota=e.quota;BQ.at=Date.now();
+  if(BQ.usage/BQ.quota>.85&&Date.now()-BQ.warned>36e5){BQ.warned=Date.now();notify('Browser storage is '+Math.round(BQ.usage/BQ.quota*100)+'% full. Delete files or old backups so VOID OS can keep saving.')}}}catch{}return BQ}
+const bqText=()=>BQ.quota?(BQ.usage>=1073741824?(BQ.usage/1073741824).toFixed(2)+' GB':(BQ.usage/1048576).toFixed(0)+' MB')+' of '+(BQ.quota/1073741824).toFixed(1)+' GB allowed by your browser':'';
+quotaRefresh(true);setInterval(()=>quotaRefresh(),120000);
 let lastId=[...S.files,...S.trash.flatMap(t=>t.files||[])].reduce((m,f)=>Math.max(m,+f.id||0),0);
 const newId=()=>lastId=Math.max(Date.now(),lastId+1);
 function download(name,text,isData){const url=isData?text:URL.createObjectURL(new Blob([text],{type:'text/plain'}));el('a',{href:url,download:name}).click();setTimeout(()=>{if(!isData)URL.revokeObjectURL(url)},2000)}
@@ -3468,10 +3474,10 @@ function math(src){const s=src.replace(/×/g,'*').replace(/÷/g,'/').replace(/�
  const v=sum();if(i!==s.length||!isFinite(v))throw 0;return +v.toPrecision(12)}
 
 /* ---------- Z: drive (read-only, real working code) and shared helpers ---------- */
-const SRC=document.getElementById('kernel').textContent,ZF=[],ZD=[];
+const ZF=[],ZD=[];
 const allFiles=()=>[...S.files,...ZF],QA=['Desktop','Documents','Downloads','Pictures','Music','Videos'];
 for(const q of QA)if(!S.folders.includes(q))S.folders.push(q);
-(function(){let n=0;const add=(p,text)=>{const i=p.lastIndexOf('/'),dir=i<0?'':p.slice(0,i);for(let d=dir;d;d=d.slice(0,Math.max(0,d.lastIndexOf('/'))))if(!ZD.includes(d))ZD.push(d);ZF.push({id:--n,name:p.slice(i+1),dir,text,mod:Date.now(),z:true})};
+(function(){let n=0;const add=(p,text)=>{const i=p.lastIndexOf('/'),dir=i<0?'':p.slice(0,i);for(let d=dir;d;d=d.slice(0,Math.max(0,d.lastIndexOf('/'))))if(!ZD.includes(d))ZD.push(d);ZF.push({id:--n,name:p.slice(i+1),dir,get text(){return typeof text==='function'?(text=text()):text},set text(v){text=v},mod:Date.now(),z:true})};
 add('README.md',`# Z: VOID Source
 A read-only drive of real, working code.
 
@@ -3485,7 +3491,7 @@ A read-only drive of real, working code.
 Open any file in VoidStudio+. Press Run on HTML/JS files.
 Use "Copy folder to C:" to get your own editable copy.
 `);
-add('os/kernel.js',SRC);add('os/shell.css',document.querySelector('style:not(#cursorcss)').textContent);
+add('os/kernel.js',()=>document.getElementById('kernel').textContent);add('os/shell.css',()=>document.querySelector('style:not(#cursorcss)').textContent);
 add('games/snake/index.html',`<!doctype html>
 <html><head><meta charset="utf-8"><title>Snake</title>
 <link rel="stylesheet" href="style.css"></head>
@@ -4817,94 +4823,7 @@ htmlplayer:{name:'HTML Player',icon:'H',w:1000,h:660,build(b,W,arg){
  W.show=v=>add(v);W.persist=()=>{S.webTabs=tabs.map(x=>x.hist[x.i]||'').filter(Boolean).slice(0,10)};W.cleanup=()=>{W.persist();save(false)};
  if(!arg&&Array.isArray(S.webTabs)&&S.webTabs.length){S.webTabs.forEach(u=>add(u))}else add(arg||'')}},
 
-toolbox:{name:'Task Manager',icon:'▩',w:880,h:640,build(b,W,arg){b.classList.add('termwrap','ux','tk2');
- let tab='Processes',sortK='name',sortD=1,sel=null,perfK='fps',speed=1000,bat=null,iv,raf,last=performance.now(),frames=0,q='',storeSig='';
- const pids=new Map(),act={},obs=new Map(),H={fps:[],lag:[],heap:[],dom:[],win:[],store:[]};
- navigator.getBattery?.().then(x=>bat=x).catch(()=>{});
- const dur=ms=>{const s=Math.floor(ms/1000);return s<60?s+' s':s<3600?Math.floor(s/60)+' m '+s%60+' s':Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' m'},kb=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(1)+' GB';
- const svg=d=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
- const pidOf=id=>{if(!pids.has(id))pids.set(id,1000+4*pids.size);return pids.get(id)};
- const accent=()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#a78bfa';
- const part=s=>document.querySelector(s),count=s=>part(s)?part(s).getElementsByTagName('*').length:0,weight=s=>part(s)?part(s).outerHTML.length:0;
- const SYS=[{id:'s:shell',name:'VOID Shell',pid:4,n:()=>document.getElementsByTagName('*').length,z:()=>document.body.innerHTML.length},{id:'s:taskbar',name:'Taskbar',pid:88,n:()=>count('#taskbar'),z:()=>weight('#taskbar')},{id:'s:hud',name:'Desktop widgets',pid:120,n:()=>count('#hud'),z:()=>weight('#hud')}];
- function watch(){for(const id in wins){if(id==='toolbox'||obs.has(id))continue;const o={n:0,el:wins[id].el};o.mo=new MutationObserver(r=>{o.n+=r.length});o.mo.observe(o.el,{subtree:true,childList:true,attributes:true,characterData:true});obs.set(id,o)}
-  for(const[id,o]of obs)if(wins[id]?.el!==o.el){o.mo.disconnect();obs.delete(id);delete act[id]}}
- const procRows=()=>Object.keys(wins).map(id=>({id,app:true,name:apps[id].name,pid:pidOf(id),status:wins[id].el.classList.contains('min')?'Minimized':id===active?'In focus':'Running',act:id==='toolbox'?0:act[id]||0,n:wins[id].el.getElementsByTagName('*').length,z:wins[id].el.outerHTML.length,u:Date.now()-wins[id].t0}));
- const sysRows=()=>SYS.map(s=>({id:s.id,name:s.name,pid:s.pid,status:'System',act:0,n:s.n(),z:s.z(),u:Date.now()-born}));
- const show_=id=>{if(!wins[id])return;wins[id].el.classList.remove('min');focus(id)};
- const end=id=>{if(!wins[id])return;close(id);sel=null;tickTM()};
- function runApp(e){e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();showMenu(r.right-220,r.bottom+4,Object.keys(apps).filter(id=>id!=='browser'&&id!=='toolbox').sort((x,y)=>apps[x].name.localeCompare(apps[y].name)).map(id=>[apps[id].name,()=>open(id)]))}
-
- /* header, tiles */
- const tabsEl=el('div',{className:'ux-seg'});
- const search=el('input',{className:'ux-input tk2-search',placeholder:'Filter apps',ariaLabel:'Filter apps',spellcheck:false,oninput:()=>{q=search.value.trim().toLowerCase();procs()}});
- const speedB=ib(UI.pause,'Update speed',e=>{e.stopPropagation();const r=speedB.getBoundingClientRect();showMenu(r.right-200,r.bottom+4,[['Update speed',null],...[['Fast (0.5 s)',500],['Normal (1 s)',1000],['Slow (4 s)',4000],['Paused',0]].map(([l,v])=>[(speed===v?'✓ ':'\u2003 ')+l,()=>setSpeed(v)])])});
- const runB=btn('Run app',runApp,'btn main tk2-run');
- const defs={fps:['Frame rate','Frames drawn each second',v=>Math.round(v)+' fps',()=>70],lag:['Delay','How late the system timer fires',v=>Math.round(v)+' ms',d=>Math.max(50,...d)],heap:['Memory','JavaScript memory in use',v=>v?v.toFixed(1)+' MB':'n/a',d=>Math.max(1,...d)*1.2],dom:['Elements','Things on screen',v=>Math.round(v)+'',d=>Math.max(1,...d)*1.2],win:['Apps','Open windows',v=>Math.round(v)+'',d=>Math.max(4,...d)*1.2],store:['Disk (C:)','Space used',v=>(v<10?v.toFixed(2):v.toFixed(0))+' MB',d=>Math.max(1,...d)*1.2]};
- const spark=(c,d,top,big)=>{const x=c.getContext('2d'),w=c.width,h=c.height,col=accent();x.clearRect(0,0,w,h);
-  if(big){x.strokeStyle='#ffffff14';x.lineWidth=1;for(let i=1;i<5;i++){x.beginPath();x.moveTo(0,i*h/5+.5);x.lineTo(w,i*h/5+.5);x.stroke()}}
-  if(d.length<2)return;const px=i=>w-(d.length-1-i)*w/59,py=v=>h-2-Math.min(v,top)/top*(h-6);x.beginPath();d.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));x.strokeStyle=col;x.lineWidth=big?2.5:2;x.stroke();x.lineTo(w,h);x.lineTo(px(0),h);x.closePath();x.globalAlpha=.18;x.fillStyle=col;x.fill();x.globalAlpha=1};
- const tiles={},tileRow=el('div',{className:'tk2-tiles'},...['fps','heap','dom','store'].map(k=>{const v=el('b'),c=el('canvas',{width:160,height:34}),t=btn('',()=>{perfK=k;show('Performance')},'tk2-tile');t.append(el('small',{textContent:defs[k][0]}),v,c);tiles[k]={v,c};return t}));
-
- /* Processes: rows are kept and updated in place so clicks are never lost mid-refresh */
- const COLS=[['name','App'],['act','Activity'],['n','Elements'],['z','Markup'],['u','Open for']];
- const th=el('div',{className:'tk2-th'},...COLS.map(([k,t])=>btn(t,()=>{if(sortK===k)sortD=-sortD;else{sortK=k;sortD=k==='name'?1:-1}procs()},'')),el('span'));
- const list=el('div',{className:'tk2-list',tabIndex:0}),rows=new Map(),sum=el('span',{className:'muted'}),none=el('div',{className:'ux-empty'});
- const endAll=btn('Close all other apps',()=>{const ids=Object.keys(wins).filter(id=>id!=='toolbox');if(ids.length&&confirm('Close '+ids.length+' app'+(ids.length>1?'s':'')+'?'))ids.forEach(id=>close(id));tickTM()},'ux-link');
- function mkRow(id){const nm=el('b'),st=el('small'),ac=el('span'),bar=el('i'),av=el('em'),nn=el('span'),zz=el('span'),uu=el('span'),acts=el('span',{className:'tk2-acts'});
-  const r=el('div',{className:'tk2-row'},el('span',{className:'tk2-name'},id.startsWith('s:')?appIcon('settings','mini'):appIcon(id,'mini'),el('span',{},nm,st)),ac,nn,zz,uu,acts);ac.className='tk2-act';ac.append(el('u',{},bar),av);
-  if(!id.startsWith('s:')){acts.append(ib(UI.ext,'Switch to',()=>show_(id)),ib(UI.minus,'Minimize',()=>{minimize(id);tickTM()}),ib(UI.x,'End task',()=>end(id)));
-   r.ondblclick=()=>show_(id);r.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();sel=id;procs();showMenu(e.clientX,e.clientY,[['Switch to',()=>show_(id)],['Minimize',()=>{minimize(id);tickTM()}],['-'],['End task',()=>end(id)]])}}
-  r.onclick=e=>{if(e.target.closest('button'))return;sel=id;list.focus({preventScroll:true});procs()};
-  return{el:r,set(d,max){r.classList.toggle('sel',sel===id);nm.textContent=d.name;st.textContent=d.status+' · PID '+d.pid;av.textContent=d.app&&id!=='toolbox'?(d.act<10?d.act.toFixed(1):Math.round(d.act))+'/s':'—';bar.style.width=Math.min(100,d.act/max*100)+'%';nn.textContent=d.n;zz.textContent=kb(d.z);uu.textContent=dur(d.u)}}}
- const sysHead=el('div',{className:'ux-sec',textContent:'SYSTEM'}),appHead=el('div',{className:'ux-sec',textContent:'APPS'});
- function procs(){const keep=r=>!q||r.name.toLowerCase().includes(q),by=(x,y)=>(sortK==='name'?x.name.localeCompare(y.name):x[sortK]-y[sortK])*sortD;
-  const A=procRows().filter(keep).sort(by),Z=sysRows().filter(keep).sort(by),max=Math.max(20,...A.map(r=>r.act));if(sel&&!A.concat(Z).some(r=>r.id===sel))sel=null;
-  const want=[appHead,...A.map(r=>r.id),...(A.length?[]:[none]),sysHead,...Z.map(r=>r.id)],data=new Map(A.concat(Z).map(r=>[r.id,r]));
-  for(const[id,r]of rows)if(!data.has(id)){r.el.remove();rows.delete(id)}if(A.length)none.remove();else none.replaceChildren(el('b',{textContent:q?'No matching apps':'Nothing is open'}),el('span',{textContent:q?'Try a different name.':'Use Run app to start something.'}));
-  let prev=null;for(const w of want){let node=w;if(typeof w==='string'){let r=rows.get(w);if(!r){r=mkRow(w);rows.set(w,r)}r.set(data.get(w),max);node=r.el}const at=prev?prev.nextSibling:list.firstChild;if(node!==at)list.insertBefore(node,at);prev=node}
-  [...th.children].forEach((x,i)=>{const c=COLS[i];if(!c)return;x.textContent=c[1]+(sortK===c[0]?(sortD>0?' ↑':' ↓'):'');x.classList.toggle('on',sortK===c[0])});
-  const n=Object.keys(wins).length;sum.textContent=n+' open · '+kb(procRows().reduce((s,r)=>s+r.z,0))+' of window markup';endAll.disabled=n<2}
- list.onkeydown=e=>{if(!sel||!wins[sel])return;if(e.key==='Delete'){e.preventDefault();end(sel)}else if(e.key==='Enter'){e.preventDefault();show_(sel)}};
- const pP=el('div',{className:'tk2-pane'},th,list,el('div',{className:'tk2-foot'},sum,endAll));
-
- /* Performance */
- const chips=el('div',{className:'tm-chips'}),ttl=el('h2'),sub=el('div',{className:'muted'}),big=el('canvas',{className:'tk2-big',width:820,height:240}),stats=el('div',{className:'tk2-stats'});
- const pF=el('div',{className:'tk2-pane tk2-scroll'},chips,el('div',{},ttl,sub),big,el('div',{className:'tk2-axis'},el('span',{textContent:'60 samples ago'}),el('span',{textContent:'now'})),stats);
- function perf(){chips.replaceChildren(...Object.keys(defs).map(k=>btn(defs[k][0],()=>{perfK=k;perf()},'tm-chip'+(k===perfK?' on':''))));
-  const[n,d_,f,top]=defs[perfK],d=H[perfK];ttl.textContent=n+(d.length?' · '+f(d.at(-1)):'');sub.textContent=d_;spark(big,d,top(d),true);
-  stats.replaceChildren(...[['Average',d.reduce((s,v)=>s+v,0)/(d.length||1)],['Peak',d.length?Math.max(...d):0],['Lowest',d.length?Math.min(...d):0]].map(([k,v])=>el('div',{},el('small',{textContent:k}),el('b',{textContent:f(v)}))))}
-
- /* Storage */
- const pS=el('div',{className:'tk2-pane tk2-scroll'});
- const kindOf=f=>{const x=ext(f.name),t=f.type||'';return t.startsWith('image/')||/^(png|jpe?g|gif|webp|bmp|svg)$/.test(x)?'Pictures':t.startsWith('audio/')||/^(mp3|wav|ogg|m4a|aac|flac)$/.test(x)?'Music':t.startsWith('video/')||/^(mp4|webm|mov|m4v|avi)$/.test(x)?'Videos':/^(html?|css|js|json|py|ts|tsx|jsx)$/.test(x)?'Code':'Documents'};
- function storage(force){const bin=S.trash.flatMap(t=>t.files||[]),sig=S.files.length+':'+bin.length+':'+diskUsed();if(!force&&sig===storeSig)return;storeSig=sig;
-  const by={Documents:0,Code:0,Pictures:0,Music:0,Videos:0};for(const f of S.files)by[kindOf(f)]+=f.text.length;by['Recycle Bin']=bin.reduce((s,f)=>s+f.text.length,0);
-  const total=Object.values(by).reduce((s,v)=>s+v,0),HUE=[0,50,140,200,290,0],color=(k,i)=>k==='Recycle Bin'?'#ffffff40':`color-mix(in srgb,var(--accent),hsl(${HUE[i]} 70% 62%) ${i?65:0}%)`,E=Object.entries(by);
-  const biggest=[...S.files].sort((x,y)=>y.text.length-x.text.length).slice(0,8);
-  pS.replaceChildren(el('div',{},el('h2',{textContent:kb(total)+' in files'}),el('div',{className:'muted',textContent:'C: holds up to '+CAP/1073741824+' GB'})),
-   el('div',{className:'tk2-meter'},...E.map(([k,v],i)=>v?el('i',{title:k+' '+kb(v),style:`flex:${v};background:${color(k,i)}`}):'')),
-   el('div',{className:'tk2-legend'},...E.map(([k,v],i)=>el('span',{},el('i',{style:'background:'+color(k,i)}),k+' · '+kb(v)))),
-   el('div',{className:'ux-row'},el('div',{className:'ux-sec',textContent:'LARGEST FILES'}),btn('Empty Recycle Bin',()=>{if(!confirm('Permanently delete everything in the Recycle Bin?'))return;rememberFiles('empty recycle bin');S.trash=[];filesChanged();storage(true)},'ux-link')),
-   ...(biggest.length?biggest.map(f=>el('div',{className:'tk2-file'},appIcon('file','mini'),el('span',{},el('b',{textContent:f.name}),el('small',{textContent:'C:/'+(f.dir||'')+' · '+kb(f.text.length)})),ib(UI.ext,'Open '+f.name,()=>openFile(f)),ib(UI.trash,'Move '+f.name+' to the Recycle Bin',()=>{trashRefs([{id:f.id}]);filesChanged();storage(true)}))):[el('div',{className:'ux-empty'},el('b',{textContent:'No files yet'}),el('span',{textContent:'Files you create or import show up here.'}))]));
-  const empty=pS.querySelector('.ux-link');empty.disabled=!S.trash.length}
-
- /* System */
- const pY=el('div',{className:'tk2-pane tk2-scroll'}),nc=navigator.connection;
- const facts=[['Uptime',()=>dur(Date.now()-born)],['Version',()=>VOID_BUILD],['Files on C:',()=>S.files.length+' files, '+S.folders.length+' folders'],['CPU',()=>navigator.hardwareConcurrency?navigator.hardwareConcurrency+' logical cores':'Not reported'],['Device memory',()=>navigator.deviceMemory?'About '+navigator.deviceMemory+' GB':'Not reported'],['JS heap limit',()=>performance.memory?kb(performance.memory.jsHeapSizeLimit):'Not reported'],['Screen',()=>screen.width+' × '+screen.height+' at '+devicePixelRatio+'x'],['Window',()=>innerWidth+' × '+innerHeight],['Network',()=>(navigator.onLine?'Online':'Offline')+(nc?.effectiveType?' · '+nc.effectiveType:'')+(nc?.downlink?' · '+nc.downlink+' Mbps':'')],['Battery',()=>bat?Math.round(bat.level*100)+'%'+(bat.charging?' (charging)':''):'Not reported'],['Language',()=>navigator.language],['Time zone',()=>Intl.DateTimeFormat().resolvedOptions().timeZone],['Browser',()=>navigator.userAgent]].map(([k,f])=>{const v=el('b');return[el('div',{className:'tk2-fact'+(k==='Browser'?' wide':'')},el('small',{textContent:k}),v),v,f]});
- pY.append(el('div',{className:'tk2-facts'},...facts.map(x=>x[0])),el('div',{},btn('Copy details',()=>navigator.clipboard?.writeText(facts.map(([c,v])=>c.firstChild.textContent+': '+v.textContent).join('\n')).then(()=>toast('System details copied'),()=>toast('Copy blocked by this browser')),'btn')));
- const sysUpd=()=>{for(const[,v,f]of facts){try{v.textContent=f()}catch{v.textContent='Not reported'}}};
-
- const panes={Processes:pP,Performance:pF,Storage:pS,System:pY};
- function show(t){if(t==='Details')t='Processes';if(panes[t])tab=t;tabsEl.replaceChildren(...Object.keys(panes).map(k=>btn(k,()=>show(k),k===tab?'on':'')));for(const k in panes)panes[k].hidden=k!==tab;search.hidden=tab!=='Processes';storeSig='';tickTM()}
- function tickTM(){for(const k in tiles){const d=H[k];tiles[k].v.textContent=d.length?defs[k][2](d.at(-1)):'…';spark(tiles[k].c,d,defs[k][3](d),false)}
-  if(tab==='Processes')procs();else if(tab==='Performance')perf();else if(tab==='Storage')storage();else sysUpd()}
- const push=(a,v)=>{a.push(v);if(a.length>60)a.shift()};
- function sample(){watch();const n=performance.now(),dt=n-last;if(dt>=250){last=n;push(H.lag,Math.max(0,dt-(speed||1000)));push(H.fps,Math.round(frames*1000/dt));frames=0;for(const[id,o]of obs){act[id]=o.n*1000/dt;o.n=0}}const m=performance.memory;push(H.heap,m?m.usedJSHeapSize/1048576:0);push(H.dom,document.getElementsByTagName('*').length);push(H.win,Object.keys(wins).length);push(H.store,diskUsed()/1048576)}
- function setSpeed(v){speed=v;clearInterval(iv);last=performance.now();frames=0;speedB.classList.toggle('on',v!==1000);if(v)iv=setInterval(()=>{sample();tickTM()},v)}
- const loop=()=>{frames++;raf=requestAnimationFrame(loop)};loop();
- W.cleanup=()=>{clearInterval(iv);cancelAnimationFrame(raf);for(const o of obs.values())o.mo.disconnect();obs.clear()};W.show=show;
- b.append(el('div',{className:'tk2-head'},tabsEl,search,speedB,runB),tileRow,pP,pF,pS,pY);sample();setSpeed(1000);show(arg)}},
+toolbox:{name:'Task Manager',icon:'▩',w:880,h:640,build(){}},
 
 terminal:{name:'Terminal',icon:'>_',w:780,h:600,build(b,W){
  let cwd='',past=Array.isArray(S.termPast)?S.termPast:(S.termPast=[]),at=past.length,cap=null;
@@ -5133,15 +5052,7 @@ clipboard:{name:'Clipboard',icon:'C',w:480,h:600,build(b,W){b.classList.add('ter
  b.append(el('div',{className:'ux-pad'},el('div',{className:'ux-row'},el('div',{},el('h2',{className:'ux-h',textContent:'Clipboard'}),stat),pauseB),q,el('div',{className:'ux-row'},el('span'),clearB)),list);draw()}},
 
 store:{name:'App Store',icon:'S'},
-chat:{name:'Voidcord',icon:'H',w:760,h:620,build(b,W){b.classList.add('termwrap','ux');const url='https://tlk.io/d36adc',stage=el('div',{className:'hp-stage2'}),dot=el('span',{className:'hp-dot'}),stt=el('span',{className:'hp-msg'});let frame;
- let tries=0;function fail(){dot.className='hp-dot err';stt.textContent='Chat could not load.';stage.replaceChildren(el('div',{className:'ux-empty',style:'margin:auto'},appIcon('chat'),el('b',{textContent:'Chat couldn’t load'}),el('span',{textContent:'tlk.io did not answer. Check your connection, or a blocker may be stopping it.'}),btn('Try again',()=>connect(),'btn main'),btn('Load anyway',()=>connect(true),'btn')))}
- function connect(force){const n=++tries;stage.replaceChildren();if(!navigator.onLine){dot.className='hp-dot err';stt.textContent='Offline. Chat needs an internet connection.';stage.append(el('div',{className:'ux-empty',style:'margin:auto'},appIcon('chat'),el('b',{textContent:'You are offline'}),el('span',{textContent:'Chat will reconnect when you are back online.'}),btn('Try again',()=>connect(),'btn main')));return}
-  dot.className='hp-dot load';stt.textContent='Connecting…';const wait=el('div',{className:'chat-wait'},el('i'),el('span',{textContent:'Connecting to the chat room…'}));stage.append(wait);
-  const show=()=>{if(n!==tries||!stage.isConnected)return;frame=el('iframe',{title:'tlk.io chat room'});frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');frame.referrerPolicy='strict-origin-when-cross-origin';frame.style.cssText='flex:1;width:100%;border:0;opacity:0;transition:opacity .35s';
-  frame.onload=()=>{wait.remove();frame.style.opacity=1;dot.className='hp-dot run';stt.textContent='Public room. Anyone with the link can read it, so do not share personal details.'};if(self.crossOriginIsolated)frame.setAttribute('credentialless','');frame.src='https://embed.tlk.io/d36adc?theme=theme--night';stage.append(frame)};
-  if(force===true)return show();const stop=new AbortController(),t=setTimeout(()=>stop.abort(),10000);fetch('https://embed.tlk.io/d36adc',{mode:'no-cors',cache:'no-store',signal:stop.signal}).then(show,()=>{if(n===tries&&stage.isConnected)fail()}).finally(()=>clearTimeout(t))}
- const top=el('div',{className:'hp-top'},el('span',{className:'hp-ticon'},appIcon('chat')),el('div',{className:'hp-meta'},el('b',{className:'hp-title',textContent:'Chat room'}),el('small',{className:'hp-sub',textContent:'tlk.io/d36adc'})),el('div',{className:'hp-act'},ib(UI.reload,'Reconnect',()=>connect()),ib(UI.ext,'Open in a browser tab',()=>window.open(url,'_blank','noopener,noreferrer'))));
- b.append(top,stage,el('div',{className:'hp-foot'},dot,stt));const back=()=>connect();addEventListener('online',back);W.cleanup=()=>{tries++;removeEventListener('online',back);stage.replaceChildren()};connect()}}
+chat:{name:'Voidcord',icon:'H',w:1000,h:690,build(){}},
 });
 
 S.store.inst=S.store.inst.filter(i=>CAT.some(m=>m.id===i));
@@ -5851,7 +5762,7 @@ apps.settings={name:'Settings',icon:'⚙︎',w:900,h:620,build(b,W,arg){b.classL
    sec('Games',[sw('hpBoost','Game boost in HTML Player','Games render at a lower resolution with less smoothing, and VOID OS pauses its effects while a game is playing. You can also turn this on with the Game boost button at the top of HTML Player.')]),
    sec('Always on',[R('Wallpaper pauses behind full-screen windows','The live wallpaper stops drawing when a window or game covers the screen, so it does not slow things down.',el('span',{className:'muted',textContent:'Automatic'})),R('Big files are saved separately','Pictures, music and videos are only saved again when they change, so saving stays quick.',el('span',{className:'muted',textContent:'Automatic'}))])],
   'Version & backups':()=>BK_UI(R,sec,sw,seg,draw),
-  'Storage & backup':()=>{const used=diskUsed(),pct=used/CAP;return[sec('Storage',[{label:'Storage',desc:'space used disk',node:el('div',{className:'st2-store'},el('div',{className:'st2-store-t'},el('b',{textContent:(used/1048576).toFixed(1)+' MB used'}),el('span',{textContent:'of '+CAP/1073741824+' GB · '+S.files.length+' files · '+S.folders.length+' folders'})),el('div',{className:'st2-meter'},el('i',{style:'width:'+Math.max(1,pct*100)+'%'})))}]),
+  'Storage & backup':()=>{const used=diskUsed(),pct=used/CAP;return[sec('Storage',[{label:'Storage',desc:'space used disk',node:el('div',{className:'st2-store'},el('div',{className:'st2-store-t'},el('b',{textContent:(used/1048576).toFixed(1)+' MB used'}),el('span',{textContent:'of '+CAP/1073741824+' GB · '+S.files.length+' files · '+S.folders.length+' folders'})),el('div',{className:'st2-meter'},el('i',{style:'width:'+Math.max(1,pct*100)+'%'})),el('small',{className:'muted',textContent:bqText()||'Browser storage limit not reported'}))}]),
    sec('Backup',[act('Export a full backup','Files, settings, desktop, layouts and your Voidcord account in one file','Export',exportBackup,true),act('Restore a backup','Replaces everything stored in this browser','Choose file',restoreBackup)]),
    sec('Window layouts',[act('Save current layout','Remembers which apps are open and where','Save',saveWindowLayout),...Object.keys(S.layouts||{}).sort().map(n=>R(n,'Saved layout',el('div',{className:'st2-btns'},btn('Restore',()=>restoreWindowLayout(n),'btn'),btn('Delete',()=>{delete S.layouts[n];save();draw()},'btn'))))]),
    sec('Reset',[act('Reset all settings','Puts every setting back to how it started. Your files are kept.','Reset settings',()=>{if(confirm('Reset all settings? Your files are kept.')){S.set=prefDefaults();S.wall=0;applyLook();applyPrefs();save();tick();draw()}}),R('Factory reset','Erases everything: files, account, settings, games and app data. VOID OS starts fresh with setup.',btn('Factory reset…',factoryResetDialog,'btn fr-btn'))])]},
@@ -6754,33 +6665,6 @@ const OPT_CAT=Object.assign({clicker:'Games',timer:'Apps',calculator:'Apps',clip
 const OPT_TAG={clicker:'Idle game',g_snake:'Arcade',g_2048:'Puzzle',g_mines:'Puzzle',g_flap:'Arcade',g_bricks:'Arcade',g_pong:'1–2 players',g_sol:'Cards',g_blocks:'Arcade',g_sudoku:'Puzzle',g_checkers:'1–2 players',g_ttt:'1–2 players',g_c4:'1–2 players',g_tron:'1–2 players',timer:'Utility',calculator:'Utility',clipboard:'Utility',widgets:'Desktop'};
 /* installed games go into a Games group in Start */
 {const _i=optInstall;optInstall=function(k){_i(k);const cat=OPT_CAT[k];if(cat==='Games'||cat==='Multiplayer'){let gi=S.groups.findIndex(g=>g.name==='Games');if(gi<0){S.groups.push({name:'Games',apps:[]});gi=S.groups.length-1}if(!S.groups.some(g=>g.apps.includes(k)))stMove(k,gi)}}}
-apps.store={name:'App Store',icon:'S',w:1000,h:680,build(b,W){b.classList.add('termwrap','as2');const V=globalThis.__vstore||{};let cat='Discover',q='';
- const items=()=>[
-  ...Object.keys(OPT_INFO).map(k=>({id:k,name:OPTDEF[k].name,cat:OPT_CAT[k]||'Apps',tag:OPT_TAG[k]||'App',d:OPT_INFO[k],on:!!apps[k],open:()=>open(k),inst:()=>optInstall(k),rm:()=>optRemove(k)})),
-  ...(V.BI||[]).map(k=>({id:k,name:apps[k]?.name||k,cat:'Built in',tag:'Included',d:V.BID[k],on:true,builtin:true,open:()=>open(k),pin:()=>V.desk(k),pinned:()=>S.store.desk.includes(k)})),
-  ...(V.CAT||[]).map(m=>({id:'m_'+m.id,name:m.name,cat:'Mini apps',tag:'Mini app',d:m.d,on:S.store.inst.includes(m.id),open:()=>open('m_'+m.id),inst:()=>V.inst(m),rm:()=>V.uninst(m)}))];
- const CATS=[['Discover','<path d="M12 3.5l2.4 5.3 5.6.6-4.2 3.8 1.2 5.6L12 16l-5 2.8 1.2-5.6L4 9.4l5.6-.6z"/>'],['Games',ICONS.g_2048],['Multiplayer','<circle cx="8.5" cy="9" r="3"/><circle cx="16" cy="9.5" r="2.5"/><path d="M3.5 19a5 5 0 0 1 10 0M13.5 18.5a4 4 0 0 1 7 0"/>'],['Apps','<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'],['Mini apps','<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 12h6"/>'],['Built in','<path d="M4.5 12.5l4.5 4.5 10.5-11"/>'],['Installed','<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>']];
- const svg=d=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
- const search=el('input',{className:'as2-search',type:'search',placeholder:'Search store',ariaLabel:'Search apps and games',oninput(){q=search.value.trim().toLowerCase();draw()}});
- const nav=el('nav',{className:'as2-nav',ariaLabel:'Store sections'});const main=el('main',{className:'as2-main'});
- b.append(el('aside',{className:'as2-side'},el('div',{className:'as2-brand'},appIcon('store'),el('b',{textContent:'App Store'})),el('div',{className:'as2-sw'},el('span',{innerHTML:svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')}),search),nav),main);
- function action(it,big){if(it.builtin){const x=btn(it.pinned()?'Unpin from desktop':'Pin to desktop',()=>{it.pin();draw()},'btn');x.ariaLabel=(it.pinned()?'Unpin ':'Pin ')+it.name;return[btn('Open',it.open,'btn main'+(big?' big':'')),x]}
-  if(it.on){const o=btn('Open',it.open,'btn main'+(big?' big':''));o.ariaLabel='Open '+it.name;const r=btn('Uninstall',()=>{it.rm();draw();announce(it.name+' uninstalled')},'btn as2-rm');r.ariaLabel='Uninstall '+it.name;return[o,r]}
-  const i=btn('Get',()=>{it.inst();draw();announce(it.name+' installed');main.querySelector('[data-id="'+it.id+'"] .btn.main')?.focus()},'btn main'+(big?' big':''));i.ariaLabel='Install '+it.name+', free';return[i]}
- const live=el('div',{className:'as2-live'});live.setAttribute('aria-live','polite');b.append(live);const announce=t=>{live.textContent=t};
- function card(it){const c=el('article',{className:'as2-card'+(it.on&&!it.builtin?' on':'')});c.dataset.id=it.id;c.setAttribute('aria-label',it.name);
-  c.append(el('div',{className:'as2-ctop'},appIcon(it.id,'glyph as2-ic'),el('div',{className:'as2-ct'},el('h3',{textContent:it.name}),el('span',{className:'as2-tag',textContent:it.tag+(it.on&&!it.builtin?' · Installed':'')}))),el('p',{textContent:it.d}),el('div',{className:'as2-acts'},...action(it)));return c}
- function shelf(title,list,sub){if(!list.length)return[];return[el('div',{className:'as2-sh'},el('h2',{textContent:title}),sub?el('span',{textContent:sub}):''),el('div',{className:'as2-grid'},...list.map(card))]}
- function hero(it,line){const h=el('section',{className:'as2-hero'});h.setAttribute('aria-label','Featured: '+it.name);h.append(el('div',{className:'as2-hl'},el('small',{textContent:'FEATURED'}),el('h1',{textContent:it.name}),el('p',{textContent:line}),el('div',{className:'as2-acts'},...action(it,true))),el('div',{className:'as2-hart'},appIcon(it.id,'glyph as2-hic')));return h}
- function draw(){nav.replaceChildren(...CATS.map(([k,ic])=>{const n=k==='Installed'?items().filter(i=>i.on&&!i.builtin).length:k==='Discover'?0:items().filter(i=>i.cat===k).length;const x=btn('',()=>{cat=k;q='';search.value='';draw();main.scrollTop=0},'as2-nav-i'+(k===cat&&!q?' on':''));x.innerHTML=svg(ic);x.append(el('span',{textContent:k}),n?el('em',{textContent:n}):'');x.ariaCurrent=k===cat&&!q?'page':'false';return x}));
-  const all=items();let out=[];
-  if(q){const L=all.filter(i=>(i.name+' '+i.d+' '+i.tag+' '+i.cat).toLowerCase().includes(q));out=L.length?shelf('Results for “'+search.value.trim()+'”',L,L.length+' found'):[el('div',{className:'ux-empty as2-empty'},el('b',{textContent:'Nothing found'}),el('span',{textContent:'Try a different word, like “puzzle” or “2 players”.'}))]}
-  else if(cat==='Discover'){const ck=all.find(i=>i.id==='clicker');out=[ck?hero(ck,'Tap the orb, build an energy empire, then collapse the universe for shards. Now with missions, combos, click storms, skins and 27 trophies.'):'',
-    ...shelf('Play with a friend',all.filter(i=>i.cat==='Multiplayer'),'Two players on one keyboard, or play the computer'),...shelf('Quick games',all.filter(i=>i.cat==='Games'&&i.id!=='clicker'),'Pick up and play in seconds'),...shelf('Handy apps',all.filter(i=>i.cat==='Apps'))]}
-  else if(cat==='Installed'){const L=all.filter(i=>i.on&&!i.builtin);out=L.length?shelf('Installed',L,L.length+' installed'):[el('div',{className:'ux-empty as2-empty'},el('b',{textContent:'Nothing installed yet'}),el('span',{textContent:'Apps and games you get show up here, in Start and in search.'}))]}
-  else out=shelf(cat,all.filter(i=>i.cat===cat),cat==='Multiplayer'?'Local 2-player on one device, or vs the computer':cat==='Mini apps'?'Tiny tools that run in a sandbox':'');
-  main.replaceChildren(...out)}
- W.refresh=draw;draw();setTimeout(()=>search.focus({preventScroll:true}),80)}};
 
 /* ================= App Store, rebuilt: the old catalog is gone, new interface ================= */
 {const V=globalThis.__vstore||{};
@@ -7217,7 +7101,7 @@ setInterval(()=>{const W=wins.htmlplayer,on=!!(S.set.hpBoost&&W?.el?.isConnected
  addEventListener('pointerdown',e=>{if(strip.classList.contains('show')&&!XP&&!e.target.closest('#vdstrip,#viewbtn'))hideStrip()},true);
  const _vb=vdBtn;vdBtn=function(){_vb();const v=$('#viewbtn');if(!v)return;v.querySelector('.tv-n')?.remove();if(S.vds.length>1)v.append(el('span',{className:'tv-n',textContent:String(VD+1)}));v.title='Task view and desktops (Alt+T)';v.ariaLabel='Task view and desktops, on '+S.vds[VD]};vdBtn()}
 /* ================= v16: updates and automatic backups ================= */
-const VOID_BUILD='2026.12.11.97';const VOID_TAG='';
+const VOID_BUILD='2026.12.11.98';const VOID_TAG='';
 const buildOf=html=>(String(html).match(/const VOID_BUILD='([^']+)'/)||[])[1]||null;
 /* ---------- updates ---------- */
 function installUpdate(){pickFile('.html,.htm',async(name,html)=>{
@@ -7242,10 +7126,13 @@ async function bkList(){const keys=await bkReq('readonly',st=>st.getAllKeys()).c
  const metas=await Promise.all(ks.map(k=>bkReq('readonly',st=>st.get(k)).then(v=>({key:k,...(v?.meta||{})})).catch(()=>({key:k}))));return metas}
 function bkJson(full){const big=new Set();return JSON.stringify(S,function(k,v){if(!full&&k==='text'&&typeof v==='string'&&v.length>BIGF&&this&&this.id!=null&&'name'in this){big.add(this.id);return REFP+KEY+'#f'+this.id}return v})}
 async function bkMake(reason='Automatic'){const full=!!S.set.bkFull,json=bkJson(full),t=Date.now(),key=BK_PRE+new Date(t).toISOString();
+ await quotaRefresh(true);if(BQ.quota&&BQ.quota-BQ.usage<json.length*2.5)throw new Error('Not enough browser storage left for a backup. Delete some files or old backups first.');
  const meta={t,reason,files:S.files.length,size:json.length,full,build:VOID_BUILD};await bkReq('readwrite',st=>st.put({meta,json},key));
  S.bkLast=t;save(false);await bkPrune();
  if(window.voidHost?.saveBackup)window.voidHost.saveBackup('VOID OS backup '+new Date(t).toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json',json,+S.set.bkKeep||5).catch(()=>{});return key}
-async function bkPrune(){const L=await bkList(),keep=+S.set.bkKeep||5;const auto=L.filter(b=>b.reason!=='Manual'&&!String(b.reason||'').startsWith('Before')),drop=[...auto.slice(keep),...L.filter(b=>!auto.includes(b)).slice(keep)];if(drop.length)await bkReq('readwrite',st=>{for(const b of drop)st.delete(b.key)}).catch(()=>{})}
+async function bkPrune(){await quotaRefresh();const L=await bkList(),keep=+S.set.bkKeep||5;const auto=L.filter(b=>b.reason!=='Manual'&&!String(b.reason||'').startsWith('Before')),drop=[...auto.slice(keep),...L.filter(b=>!auto.includes(b)).slice(keep)];
+ {/* backups together may use at most a fifth of the browser's allowance (between 50 MB and 2 GB); the newest one is always kept */const cap=Math.min(2e9,Math.max(5e7,(BQ.quota||5e8)*.2));let sum=0;for(const b of L){if(drop.includes(b))continue;sum+=(b.size||0)*2;if(sum>cap&&b!==L[0])drop.push(b)}}
+ if(drop.length)await bkReq('readwrite',st=>{for(const b of drop)st.delete(b.key)}).catch(()=>{})}
 function bkValid(d){return d&&Array.isArray(d.files)&&d.files.every(f=>f&&typeof f.name==='string'&&typeof f.text==='string')&&(!d.folders||Array.isArray(d.folders))}
 async function bkRestore(key){const v=await bkReq('readonly',st=>st.get(key)).catch(()=>null);let d;try{d=JSON.parse(v?.json)}catch{}if(!bkValid(d))return toast('This backup could not be read');
  if(!confirm('Restore the backup from '+new Date(v.meta.t).toLocaleString()+'?\n\nEverything changes back to how it was then. A backup of how things are right now is made first, so you can undo this.'))return;
@@ -7444,10 +7331,8 @@ if(!S.vol50){if(S.set.volume===40)S.set.volume=50;S.vol50=1}
 /* power menu from Start: keep it next to the button and above Start */
 {const _pm=powerMenu;powerMenu=function(r){_pm(r);const p=$('#powermenu');p.style.zIndex=10004}}
 /* ================= v20: built-in updates ================= */
-const VOID_NOTES=["Updates now come from the new VoidOS repository."];
+const VOID_NOTES=["Updates no longer need a signature file: publishing is just VOID_OS.html.","Chat history, friends and group keys are now encrypted on this computer and unlock with your password.","Settings now shows how much browser storage is used, and VOID OS warns you before it runs out. Backups check free space first and old ones are pruned automatically.","Starts faster and uses less memory: the built-in system files are only unpacked when you open them.","Removed an old unused chat window and the old built-in app copies."];
 const verNewer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
-/* updates must be signed with the VOID OS key (its public half is built into the first lines of this file) */
-async function updVerify(html,sig){try{const u=x=>Uint8Array.from(atob(String(x).trim()),c=>c.charCodeAt(0));const k=await crypto.subtle.importKey('raw',u(globalThis.__voidPK),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,u(sig),new TextEncoder().encode(html))}catch{return false}}
 const UPD={state:'idle',found:null,error:'',checked:S.updChecked||0};
 /* this copy is the newest one available here: forget any older stored update */
 try{const st=localStorage.getItem('void-update-build');if(st&&verNewer(VOID_BUILD,st)){localStorage.removeItem('void-update-build');bkReq('readwrite',os=>os.delete('void-update-html')).catch(()=>{})}sessionStorage.removeItem('void-update-skip')}catch{}
@@ -7474,28 +7359,25 @@ async function updPatched(url,html){try{const base=url.split('?')[0].replace(/[^
 async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const url=((S.set.updUrl||'').trim()||UPD_URL);
  UPD.state='checking';UPD.error='';updUI();
  try{const r=await fetch(url+(url.includes('?')?'&':'?')+'v='+Date.now(),{cache:'no-store'});if(r.status===404)throw new Error('No update has been published yet');if(!r.ok)throw new Error('The update server answered '+r.status);const buf=await r.arrayBuffer();let html;try{html=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{throw new Error('The update file is not valid text')}
-  const sr=await fetch(url.split('?')[0]+'.sig?v='+Date.now(),{cache:'no-store'});if(!sr.ok)throw new Error('This update has no signature, so it was not installed');const sig=(await sr.text()).trim();
-  if(!await updVerify(html,sig))throw new Error('This update is not signed with the VOID OS key, so it was not installed');
   if(!/id="kernel"/.test(html)||!buildOf(html))throw new Error('The update server did not send a VOID OS file');
   const b=buildOf(html);UPD.checked=S.updChecked=Date.now();save(false);
-  if(verNewer(b,VOID_BUILD)){const isNew=UPD.found?.build!==b;UPD.found={build:b,notes:notesOf(html),html,sig,size:html.length};UPD.state='ready';if(isNew&&!manual)notify('VOID OS '+b+' is ready to install','settings');if(manual)toast('Update found: VOID OS '+b)}
+  if(verNewer(b,VOID_BUILD)){const isNew=UPD.found?.build!==b;UPD.found={build:b,notes:notesOf(html),html,size:html.length};UPD.state='ready';if(isNew&&!manual)notify('VOID OS '+b+' is ready to install','settings');if(manual)toast('Update found: VOID OS '+b)}
   else{UPD.found=null;UPD.state='current';if(manual)toast('VOID OS is up to date')}}
  catch(e){UPD.state='error';UPD.error=String(e.message||e).replace(/^TypeError: /,'').replace(/Failed to fetch|NetworkError.*|Load failed/,'Could not reach the update server. Check your internet connection.');if(manual)toast('Could not check for updates: '+UPD.error)}
  updUI()}
-async function updInstallHtml(html,sig){const b=buildOf(html)||'unknown';if(!await updVerify(html,sig)){UPD.state='error';UPD.error='Not signed with the VOID OS key';updUI();return toast('That update is not signed with the VOID OS key, so it was not installed')}UPD.state='installing';updUI();
+async function updInstallHtml(html){const b=buildOf(html)||'unknown';UPD.state='installing';updUI();
  toast('Backing up before the update…');try{await bkMake('Before update to '+b)}catch{}
  if(window.voidHost?.installUpdate){const r=await window.voidHost.installUpdate(html).catch(e=>({ok:false,error:String(e)}));if(!r?.ok){UPD.state='error';UPD.error=r?.error||'Install failed';updUI();return toast('The update could not be installed: '+UPD.error)}}
- else{try{await bkReq('readwrite',os=>{os.put(sig,'void-update-sig');return os.put(html,'void-update-html')});localStorage.setItem('void-update-build',b)}catch(e){UPD.state='error';UPD.error='This browser would not store the update';updUI();return toast(UPD.error)}}
+ else{try{await bkReq('readwrite',os=>{os.delete('void-update-sig');return os.put(html,'void-update-html')});localStorage.setItem('void-update-build',b)}catch(e){UPD.state='error';UPD.error='This browser would not store the update';updUI();return toast(UPD.error)}}
  notify('Installing VOID OS '+b+'. Restarting…','settings');flushSave(()=>location.reload())}
-function updInstall(){if(!UPD.found)return updCheck(true);if(!confirm('Install VOID OS '+UPD.found.build+' now?\n\nYour files and settings are backed up first, and VOID OS restarts.'))return;updInstallHtml(UPD.found.html,UPD.found.sig)}
+function updInstall(){if(!UPD.found)return updCheck(true);if(!confirm('Install VOID OS '+UPD.found.build+' now?\n\nYour files and settings are backed up first, and VOID OS restarts.'))return;updInstallHtml(UPD.found.html)}
 /* "Install from a file" now installs in the browser too */
-installUpdate=function(){el('input',{type:'file',multiple:true,accept:'.html,.htm,.sig',async onchange(){const fs=[...this.files],hf=fs.find(f=>/\.html?$/i.test(f.name)),sf=fs.find(f=>/\.sig$/i.test(f.name));
- if(!hf||!sf)return toast('Choose both files at once: VOID_OS.html and VOID_OS.html.sig');if(hf.size>64e6)return toast('That file is too large to be an update');
- let html;try{html=new TextDecoder('utf-8',{fatal:true}).decode(await hf.arrayBuffer())}catch{return toast('That file is not valid text')}const sig=(await sf.text()).trim();
+installUpdate=function(){el('input',{type:'file',multiple:true,accept:'.html,.htm',async onchange(){const hf=[...this.files].find(f=>/\.html?$/i.test(f.name));
+ if(!hf)return toast('Choose a VOID_OS.html file');if(hf.size>64e6)return toast('That file is too large to be an update');
+ let html;try{html=new TextDecoder('utf-8',{fatal:true}).decode(await hf.arrayBuffer())}catch{return toast('That file is not valid text')}
  if(!/id="kernel"/.test(html)||!/VOID OS/.test(html))return toast('That file is not a VOID OS update. Choose a VOID_OS.html file.');
- if(!await updVerify(html,sig))return toast('That update is not signed with the VOID OS key, so it was not installed');
  const b=buildOf(html)||'unknown';if(b!=='unknown'&&!verNewer(b,VOID_BUILD)&&!confirm('This file is version '+b+', which is not newer than the one you have ('+VOID_BUILD+'). Install it anyway?'))return;
- if(!confirm('Install VOID OS '+b+'?\n\nYour files and settings are backed up first, and VOID OS restarts.'))return;updInstallHtml(html,sig)}}).click()};
+ if(!confirm('Install VOID OS '+b+'?\n\nYour files and settings are backed up first, and VOID OS restarts.'))return;updInstallHtml(html)}}).click()};
 /* taskbar button next to Wi-Fi, shown when an update is ready */
 {const tb=el('button',{type:'button',className:'tb',id:'updbtn',title:'Update ready',ariaLabel:'Update ready',hidden:true});tb.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8M8.5 12.5L12 16l3.5-3.5"/></svg><i class="upd-dot"></i>';
  $('#tray').prepend(tb);if(!UPD_ON)tb.style.display='none';const pp=el('div',{id:'updpop',className:'pop'});$('#desktop').append(pp);tb.onclick=e=>{e.stopPropagation();pop('#updpop',updPanel)}}
@@ -7559,7 +7441,16 @@ const codeShow=c=>{const[a,b]=String(c).split('-');return a+'#'+(b||'').toUpperC
 const codeParse=t=>{const m=String(t).trim().toLowerCase().match(/^@?([a-z0-9_]{2,16})\s*[#-]\s*([a-z0-9]{4})$/);return m?m[1]+'-'+m[2]:null};
 const inboxOf=code=>'void-os-in-'+code;
 async function pwKey(pw,salt){const base=await crypto.subtle.importKey('raw',TE.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-async function acUnlockWith(privs){ME.sk=await crypto.subtle.importKey('jwk',privs.sk,ECDSA,false,['sign']);ME.dk=await crypto.subtle.importKey('jwk',privs.dk,ECDH,false,['deriveBits'])}
+/* chat history, friends and group keys are saved encrypted. The key is derived from your account's private key, so the saved data can only be read after you sign in with your password. */
+const secSeq={};
+async function histDerive(privs){const d=String(privs.dk.d||'').replace(/-/g,'+').replace(/_/g,'/'),raw=Uint8Array.from(atob(d),c=>c.charCodeAt(0));const base=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:TE.encode('void-os-history-v1'),info:TE.encode(String(ME.id))},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+function secPut(lsKey,obj){if(!ME.hk)return;let json;try{json=JSON.stringify(obj)}catch{return}const my=secSeq[lsKey]=(secSeq[lsKey]||0)+1,key=ME.hk;
+ (async()=>{const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,TE.encode(json));if(secSeq[lsKey]!==my||ME.hk!==key)return;try{localStorage.setItem(lsKey,'enc1:'+b64(iv)+':'+b64(ct))}catch{}})().catch(()=>{})}
+async function secGet(lsKey){let raw=null;try{raw=localStorage.getItem(lsKey)}catch{}if(!raw)return null;
+ if(raw.startsWith('enc1:')){if(!ME.hk)return null;const[,iv,ct]=raw.split(':');try{return JSON.parse(TD.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(iv)},ME.hk,ub64(ct))))}catch{return null}}
+ try{const o=JSON.parse(raw);secPut(lsKey,o);return o}catch{return null}}
+async function acUnlockWith(privs){ME.sk=await crypto.subtle.importKey('jwk',privs.sk,ECDSA,false,['sign']);ME.dk=await crypto.subtle.importKey('jwk',privs.dk,ECDH,false,['deriveBits']);ME.hk=await histDerive(privs)}
 async function acCreate(handle,display,pw,stay){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
  const s=await crypto.subtle.generateKey(ECDSA,true,['sign','verify']),d=await crypto.subtle.generateKey(ECDH,true,['deriveBits']);
  const pk=b64(await crypto.subtle.exportKey('raw',s.publicKey)),dpk=b64(await crypto.subtle.exportKey('raw',d.publicKey));
@@ -7570,19 +7461,19 @@ async function acCreate(handle,display,pw,stay){const salt=crypto.getRandomValue
  acWrite(acct);await acLogin(acct,privs,stay);return acct}
 /* staying signed in keeps the two keys as non-extractable CryptoKeys in IndexedDB: scripts can use them here but cannot read them out, and they are never written as text */
 const sessIdb=(mode,fn)=>new Promise(ok=>{if(!idb)return ok(null);try{const t=idb.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>ok(q?.result??null);t.onerror=t.onabort=()=>ok(null)}catch{ok(null)}});
-const sessSave=()=>sessIdb('readwrite',st=>st.put({sk:ME.sk,dk:ME.dk},sessKey()));
+const sessSave=()=>sessIdb('readwrite',st=>st.put({sk:ME.sk,dk:ME.dk,hk:ME.hk},sessKey()));
 const sessClear=()=>{try{localStorage.removeItem(sessKey())}catch{}return sessIdb('readwrite',st=>st.delete(sessKey()))};
-const sessLoad=async()=>{const v=await sessIdb('readonly',st=>st.get(sessKey()));return v&&v.sk instanceof CryptoKey&&v.dk instanceof CryptoKey?v:null};
+const sessLoad=async()=>{const v=await sessIdb('readonly',st=>st.get(sessKey()));return v&&v.sk instanceof CryptoKey&&v.dk instanceof CryptoKey&&v.hk instanceof CryptoKey?v:null};
 async function acLogin(acct,privs,stay){ME.acct=acct;ME.id=await idOf(acct.pk);if(privs)await acUnlockWith(privs);if(S.set.chatOn!==false){VC.loading=true;VC.loadT0=Date.now()}
  if(stay)await sessSave();else await sessClear();
- vcLoadAll();vcConnect();vcEmit()}
+ await vcLoadAll();vcConnect();vcEmit()}
 async function acPassword(acct,pw){const k=await pwKey(pw,ub64(acct.salt));const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(acct.iv)},k,ub64(acct.c));return JSON.parse(TD.decode(p))}
 async function acChangePw(oldPw,newPw){const privs=await acPassword(ME.acct,oldPw);const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await pwKey(newPw,salt),TE.encode(JSON.stringify(privs)));Object.assign(ME.acct,{salt:b64(salt),iv:b64(iv),c:b64(c)});acWrite(ME.acct)}
-function acLogout(){if(CALL.on)callLeave();vcDisconnect();sessClear();ME.sk=ME.dk=null;ME.id=null;ME.acct=null;VC.rooms={};VC.friends={};vcEmit()}
+function acLogout(){if(CALL.on)callLeave();vcDisconnect();sessClear();ME.sk=ME.dk=ME.hk=null;ME.id=null;ME.acct=null;VC.rooms={};VC.friends={};vcEmit()}
 async function acBoot(){try{await acBoot1()}finally{VC.booted=true;vcEmit()}}
 async function acBoot1(){const a=acRead();if(!a)return;const keys=await sessLoad();
- if(keys){try{ME.sk=keys.sk;ME.dk=keys.dk;await acLogin(a,null,true);return}catch{ME.sk=ME.dk=null}}
+ if(keys){try{ME.sk=keys.sk;ME.dk=keys.dk;ME.hk=keys.hk;await acLogin(a,null,true);return}catch{ME.sk=ME.dk=ME.hk=null}}
  /* older versions kept the keys here as plain text: use them once, then delete them */
  let privs=null;try{privs=JSON.parse(localStorage.getItem(sessKey())||'null')}catch{}try{localStorage.removeItem(sessKey())}catch{}
  if(!privs){ME.acct=null;VC.locked=a;vcEmit();return}try{await acLogin(a,privs,true)}catch{VC.locked=a;vcEmit()}}
@@ -7602,17 +7493,19 @@ async function decWith(key,str){const o=JSON.parse(str);if(o.v!==3)return null;r
 function roomNew(id,topic,kind){return{id,topic,kind,msgs:[],react:{},votes:{},pins:{},lastT:0,unread:0,voice:{}}}
 VC.bans={};
 const roomKey=id=>'void-chat2-'+ME.id+'-'+id;
-function roomLoad(r){try{const d=JSON.parse(localStorage.getItem(roomKey(r.id))||'null');if(d&&Array.isArray(d.msgs)){r.msgs=d.msgs.slice(-200);r.react=d.react||{};r.votes=d.votes||{};r.pins=d.pins||{};r.lastT=d.lastT||0;r.unread=d.unread||0}}catch{}}
+async function roomLoad(r){try{const d=await secGet(roomKey(r.id));if(d&&Array.isArray(d.msgs)){const have=new Set(r.msgs.map(m=>m.id)),old=d.msgs.slice(-200).filter(m=>!have.has(m.id));r.msgs=r.msgs.length?[...old,...r.msgs].sort((a,b)=>(a.time||0)-(b.time||0)):old;r.react={...(d.react||{}),...r.react};r.votes={...(d.votes||{}),...r.votes};r.pins={...(d.pins||{}),...r.pins};r.lastT=Math.max(d.lastT||0,r.lastT||0);r.unread=(d.unread||0)+(r.unread||0)}}catch{}try{vcEmit()}catch{}}
 function roomStore(r){const keep=new Set(r.msgs.map(m=>m.id));for(const k in r.react)if(!keep.has(k))delete r.react[k];for(const k in r.votes)if(!keep.has(k))delete r.votes[k];for(const k in r.pins)if(!keep.has(k))delete r.pins[k];
- try{localStorage.setItem(roomKey(r.id),JSON.stringify({msgs:r.msgs.slice(-200),react:r.react,votes:r.votes,pins:r.pins,lastT:r.lastT,unread:r.unread}))}catch{}}
+ secPut(roomKey(r.id),{msgs:r.msgs.slice(-200),react:r.react,votes:r.votes,pins:r.pins,lastT:r.lastT,unread:r.unread})}
 const metaKey=()=>'void-chat2-'+ME.id+'-meta';
-function vcLoadAll(){VC.rooms={g:roomNew('g',VC.globalTopic,'global')};roomLoad(VC.rooms.g);VC.friends={};VC.prof={};VC.bans={};VC.reg=null;VC.groups={};VC.gone=new Set();VC.seen=new Set();
- try{const d=JSON.parse(localStorage.getItem(metaKey())||'null');if(d){VC.friends=d.friends||{};VC.prof=d.prof||{};VC.bans=d.bans||{};VC.groups=d.groups||{};VC.gone=new Set(d.gone||[]);VC.seen=new Set(d.seen||[])}}catch{}
- for(const f of Object.values(VC.friends))if(f.state==='friend')roomFor(f);for(const g of Object.values(VC.groups))groupRoom(g)}
+async function vcLoadAll(){VC.rooms={g:roomNew('g',VC.globalTopic,'global')};VC.rooms.g.loaded=roomLoad(VC.rooms.g);VC.friends={};VC.prof={};VC.bans={};VC.reg=null;VC.groups={};VC.gone=new Set();VC.seen=new Set();
+ try{const d=await secGet(metaKey());if(d){VC.friends=d.friends||{};VC.prof=d.prof||{};VC.bans=d.bans||{};VC.groups=d.groups||{};VC.gone=new Set(d.gone||[]);VC.seen=new Set(d.seen||[])}}catch{}
+ try{VC.reg=(await secGet(regKey()))||null}catch{}
+ for(const f of Object.values(VC.friends))if(f.state==='friend')roomFor(f);for(const g of Object.values(VC.groups))groupRoom(g);
+ await Promise.all(Object.values(VC.rooms).map(r=>r.loaded).filter(Boolean))}
 function vcStoreMeta(){const pk=Object.keys(VC.prof);if(pk.length>80)pk.sort((a,b)=>(VC.prof[a].t||0)-(VC.prof[b].t||0)).slice(0,pk.length-80).forEach(k=>{if(!VC.friends[k])delete VC.prof[k]});
- try{localStorage.setItem(metaKey(),JSON.stringify({friends:VC.friends,prof:VC.prof,bans:VC.bans,groups:VC.groups,gone:[...VC.gone].slice(-100),seen:[...VC.seen].slice(-400)}))}catch{}}
-function roomFor(f){if(VC.rooms[f.id])return VC.rooms[f.id];const r=roomNew(f.id,null,'dm');VC.rooms[f.id]=r;roomLoad(r);dmKeys(f).then(k=>{r.topic=k.topic;r.key=k.key;vcResubscribe()}).catch(()=>{});return r}
-function groupRoom(g){let r=VC.rooms[g.id];if(r)return r;r=roomNew(g.id,null,'group');r.name=g.name;r.members=g.members||{};r.owner=g.owner||'';VC.rooms[g.id]=r;roomLoad(r);
+ secPut(metaKey(),{friends:VC.friends,prof:VC.prof,bans:VC.bans,groups:VC.groups,gone:[...VC.gone].slice(-100),seen:[...VC.seen].slice(-400)})}
+function roomFor(f){if(VC.rooms[f.id])return VC.rooms[f.id];const r=roomNew(f.id,null,'dm');VC.rooms[f.id]=r;r.loaded=roomLoad(r);dmKeys(f).then(k=>{r.topic=k.topic;r.key=k.key;vcResubscribe()}).catch(()=>{});return r}
+function groupRoom(g){let r=VC.rooms[g.id];if(r)return r;r=roomNew(g.id,null,'group');r.name=g.name;r.members=g.members||{};r.owner=g.owner||'';VC.rooms[g.id]=r;r.loaded=roomLoad(r);
  r.ready=crypto.subtle.importKey('raw',ub64(g.key),'AES-GCM',false,['encrypt','decrypt']).then(k=>{r.key=k;r.topic=g.topic;vcResubscribe()}).catch(()=>{});return r}
 function groupSet(g){const r=VC.rooms[g.id];if(r){r.name=g.name;r.members=g.members}vcStoreMeta()}
 async function vcGroupInvite(g,ids){let n=0;for(const id of ids){const dm=VC.rooms[id];if(!dm||!dm.key||!dm.topic)continue;try{await vcPub(dm,{k:'gi',g:{id:g.id,name:g.name,topic:g.topic,key:g.key,owner:g.owner,members:g.members}});n++}catch(e){toast(vcErr(e))}}return n}
@@ -7763,9 +7656,9 @@ function vcWipeSelf(why){const id=ME.id;if(!id)return;const ak=acKey();try{if(CA
  acLogout();VC.locked=null;vcEmit();toast('Your Voidcord account was deleted by an admin'+(why?': '+why:''))}
 /* admins keep a list of everyone they have seen in Global, so the Users list is complete */
 let _regT=0;const regKey=()=>'void-chat2-'+ME.id+'-reg';
-function vcRegAll(){if(!VC.reg){try{VC.reg=JSON.parse(localStorage.getItem(regKey())||'{}')||{}}catch{VC.reg={}}}return VC.reg}
+function vcRegAll(){return VC.reg||(VC.reg={})}
 function vcReg(u,n,time,code){if(!vcAmAdmin()||!u||u==='?'||u.startsWith('old-')||u===ME.id)return;const R=vcRegAll(),o=R[u]||(R[u]={});o.n=n;if(time>(o.t||0))o.t=time;if(typeof code==='string'&&code)o.c=code.slice(0,24);
- clearTimeout(_regT);_regT=setTimeout(()=>{const ks=Object.keys(R);if(ks.length>1500)ks.sort((a,b)=>(R[a].t||0)-(R[b].t||0)).slice(0,ks.length-1500).forEach(k=>delete R[k]);try{localStorage.setItem(regKey(),JSON.stringify(R))}catch{}},2000)}
+ clearTimeout(_regT);_regT=setTimeout(()=>{const ks=Object.keys(R);if(ks.length>1500)ks.sort((a,b)=>(R[a].t||0)-(R[b].t||0)).slice(0,ks.length-1500).forEach(k=>delete R[k]);secPut(regKey(),R)},2000)}
 /* the admin re-shares the ban list now and then, so people who join later learn it too */
 function vcBanList(){if(!vcAmAdmin()||!(VC.state==='on'||VC.state==='slow'))return;const list=Object.entries(VC.bans).map(([u,b])=>({u,n:b.n,why:b.why,t:b.t,...(b.del?{del:1}:{})}));vcPub(VC.rooms.g,{k:'bans',list}).catch(()=>{})}
 setInterval(vcBanList,2*36e5);
