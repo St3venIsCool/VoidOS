@@ -1,3 +1,4 @@
 void-signing-key.json
 *.key
 dist/
+__pycache__/
