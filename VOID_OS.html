@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <script id="void-boot">/* VOID OS updater: if a newer version was installed in this browser, start that one instead */
-(function(){window.__voidHandoff=false;var MINE='2026.12.11.96';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
+(function(){var PK='BAcEn6Uwv9+cdmxcN1EiDnXm1pzMZpTtpQ0dMWC6NtSfD13njRtd8Uo9hne8Liz4vnMDYz9flhDne4VYNaL3sFg=';window.__voidPK=PK;window.__voidHandoff=false;function ver(h,g){try{if(typeof h!=='string'||typeof g!=='string'||!window.crypto||!crypto.subtle)return Promise.resolve(false);var u=function(x){return Uint8Array.from(atob(x.trim()),function(c){return c.charCodeAt(0)})};return crypto.subtle.importKey('raw',u(PK),{name:'ECDSA',namedCurve:'P-256'},false,['verify']).then(function(k){return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,u(g),new TextEncoder().encode(h))}).catch(function(){return false})}catch(e){return Promise.resolve(false)}}var MINE='2026.12.11.97';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
  var want=null;try{want=localStorage.getItem('void-update-build')}catch(e){}if(!want||!newer(want,MINE)||sessionStorage.getItem('void-update-skip')==='1'||location.hash==='#safe')return;
  window.__voidHandoff=true;var done=false,fail=function(){if(done)return;done=true;try{sessionStorage.setItem('void-update-skip','1')}catch(e){}location.reload()};setTimeout(fail,8000);
- try{var r=indexedDB.open('void-os',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=fail;r.onsuccess=function(){try{var q=r.result.transaction('kv').objectStore('kv').get('void-update-html');q.onerror=fail;q.onsuccess=function(){var h=q.result;if(typeof h!=='string'||h.indexOf('id="kernel"')<0)return fail();done=true;r.result.close();document.open();document.write(h);document.close()}}catch(e){fail()}}}catch(e){fail()}})();
+ try{var r=indexedDB.open('void-os',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=fail;r.onsuccess=function(){try{var st=r.result.transaction('kv').objectStore('kv'),q=st.get('void-update-html'),g=st.get('void-update-sig');q.onerror=g.onerror=fail;g.onsuccess=function(){var h=q.result;if(typeof h!=='string'||h.indexOf('id="kernel"')<0)return fail();ver(h,g.result).then(function(ok){if(!ok)return fail();done=true;r.result.close();document.open();document.write(h);document.close()})}}catch(e){fail()}}}catch(e){fail()}})();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
@@ -4700,7 +4700,7 @@ htmlplayer:{name:'HTML Player',icon:'H',w:1000,h:660,build(b,W,arg){
  const proxied=u=>!!S.proxy&&!isYT(u)&&/^https?:/i.test(u)&&!inApp(u)&&!/youtube-nocookie/.test(u);
  function prep(txt,u){const d=new DOMParser().parseFromString(txt,'text/html');d.querySelectorAll('meta[http-equiv],base').forEach(m=>m.remove());
   const bb=d.createElement('base');bb.href=u;const sc=d.createElement('script');sc.textContent=NAVJS;d.head.prepend(bb,sc);return'<!doctype html>\n'+d.documentElement.outerHTML}
- async function viaProxy(u){const ps=[x=>'https://voidos.grettz15.workers.dev/p?raw=1&u='+encodeURIComponent(x),x=>'https://corsproxy.io/?url='+encodeURIComponent(x),x=>'https://api.allorigins.win/raw?url='+encodeURIComponent(x),x=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(x)];
+ async function viaProxy(u){const ps=[x=>'https://voidos.grettz15.workers.dev/p?raw=1&u='+encodeURIComponent(x)];
   for(const p of ps){const c=new AbortController(),tm=setTimeout(()=>c.abort(),9000);try{const r=await fetch(p(u),{signal:c.signal});if(!r.ok)throw 0;const ct=r.headers.get('content-type')||'';if(ct&&!/html|text\/plain|xml/i.test(ct))throw 0;const txt=await r.text();if(!txt.trim())throw 0;return prep(txt,r.headers.get('x-final-url')||u)}catch{}finally{clearTimeout(tm)}}
   throw 0}
  const VWP='https://voidos.grettz15.workers.dev/p?raw=1&u=';
@@ -7217,7 +7217,7 @@ setInterval(()=>{const W=wins.htmlplayer,on=!!(S.set.hpBoost&&W?.el?.isConnected
  addEventListener('pointerdown',e=>{if(strip.classList.contains('show')&&!XP&&!e.target.closest('#vdstrip,#viewbtn'))hideStrip()},true);
  const _vb=vdBtn;vdBtn=function(){_vb();const v=$('#viewbtn');if(!v)return;v.querySelector('.tv-n')?.remove();if(S.vds.length>1)v.append(el('span',{className:'tv-n',textContent:String(VD+1)}));v.title='Task view and desktops (Alt+T)';v.ariaLabel='Task view and desktops, on '+S.vds[VD]};vdBtn()}
 /* ================= v16: updates and automatic backups ================= */
-const VOID_BUILD='2026.12.11.96';const VOID_TAG='';
+const VOID_BUILD='2026.12.11.97';const VOID_TAG='';
 const buildOf=html=>(String(html).match(/const VOID_BUILD='([^']+)'/)||[])[1]||null;
 /* ---------- updates ---------- */
 function installUpdate(){pickFile('.html,.htm',async(name,html)=>{
@@ -7446,6 +7446,8 @@ if(!S.vol50){if(S.set.volume===40)S.set.volume=50;S.vol50=1}
 /* ================= v20: built-in updates ================= */
 const VOID_NOTES=["Updates now come from the new VoidOS repository."];
 const verNewer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
+/* updates must be signed with the VOID OS key (its public half is built into the first lines of this file) */
+async function updVerify(html,sig){try{const u=x=>Uint8Array.from(atob(String(x).trim()),c=>c.charCodeAt(0));const k=await crypto.subtle.importKey('raw',u(globalThis.__voidPK),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,u(sig),new TextEncoder().encode(html))}catch{return false}}
 const UPD={state:'idle',found:null,error:'',checked:S.updChecked||0};
 /* this copy is the newest one available here: forget any older stored update */
 try{const st=localStorage.getItem('void-update-build');if(st&&verNewer(VOID_BUILD,st)){localStorage.removeItem('void-update-build');bkReq('readwrite',os=>os.delete('void-update-html')).catch(()=>{})}sessionStorage.removeItem('void-update-skip')}catch{}
@@ -7471,23 +7473,29 @@ async function updPatched(url,html){try{const base=url.split('?')[0].replace(/[^
   return out}catch{return html}}
 async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const url=((S.set.updUrl||'').trim()||UPD_URL);
  UPD.state='checking';UPD.error='';updUI();
- try{const r=await fetch(url+(url.includes('?')?'&':'?')+'v='+Date.now(),{cache:'no-store'});if(r.status===404)throw new Error('No update has been published yet');if(!r.ok)throw new Error('The update server answered '+r.status);let html=await r.text();html=await updPatched(url,html);
+ try{const r=await fetch(url+(url.includes('?')?'&':'?')+'v='+Date.now(),{cache:'no-store'});if(r.status===404)throw new Error('No update has been published yet');if(!r.ok)throw new Error('The update server answered '+r.status);const buf=await r.arrayBuffer();let html;try{html=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{throw new Error('The update file is not valid text')}
+  const sr=await fetch(url.split('?')[0]+'.sig?v='+Date.now(),{cache:'no-store'});if(!sr.ok)throw new Error('This update has no signature, so it was not installed');const sig=(await sr.text()).trim();
+  if(!await updVerify(html,sig))throw new Error('This update is not signed with the VOID OS key, so it was not installed');
   if(!/id="kernel"/.test(html)||!buildOf(html))throw new Error('The update server did not send a VOID OS file');
   const b=buildOf(html);UPD.checked=S.updChecked=Date.now();save(false);
-  if(verNewer(b,VOID_BUILD)){const isNew=UPD.found?.build!==b;UPD.found={build:b,notes:notesOf(html),html,size:html.length};UPD.state='ready';if(isNew&&!manual)notify('VOID OS '+b+' is ready to install','settings');if(manual)toast('Update found: VOID OS '+b)}
+  if(verNewer(b,VOID_BUILD)){const isNew=UPD.found?.build!==b;UPD.found={build:b,notes:notesOf(html),html,sig,size:html.length};UPD.state='ready';if(isNew&&!manual)notify('VOID OS '+b+' is ready to install','settings');if(manual)toast('Update found: VOID OS '+b)}
   else{UPD.found=null;UPD.state='current';if(manual)toast('VOID OS is up to date')}}
  catch(e){UPD.state='error';UPD.error=String(e.message||e).replace(/^TypeError: /,'').replace(/Failed to fetch|NetworkError.*|Load failed/,'Could not reach the update server. Check your internet connection.');if(manual)toast('Could not check for updates: '+UPD.error)}
  updUI()}
-async function updInstallHtml(html,label){const b=buildOf(html)||'unknown';UPD.state='installing';updUI();
+async function updInstallHtml(html,sig){const b=buildOf(html)||'unknown';if(!await updVerify(html,sig)){UPD.state='error';UPD.error='Not signed with the VOID OS key';updUI();return toast('That update is not signed with the VOID OS key, so it was not installed')}UPD.state='installing';updUI();
  toast('Backing up before the update…');try{await bkMake('Before update to '+b)}catch{}
  if(window.voidHost?.installUpdate){const r=await window.voidHost.installUpdate(html).catch(e=>({ok:false,error:String(e)}));if(!r?.ok){UPD.state='error';UPD.error=r?.error||'Install failed';updUI();return toast('The update could not be installed: '+UPD.error)}}
- else{try{await bkReq('readwrite',os=>os.put(html,'void-update-html'));localStorage.setItem('void-update-build',b)}catch(e){UPD.state='error';UPD.error='This browser would not store the update';updUI();return toast(UPD.error)}}
+ else{try{await bkReq('readwrite',os=>{os.put(sig,'void-update-sig');return os.put(html,'void-update-html')});localStorage.setItem('void-update-build',b)}catch(e){UPD.state='error';UPD.error='This browser would not store the update';updUI();return toast(UPD.error)}}
  notify('Installing VOID OS '+b+'. Restarting…','settings');flushSave(()=>location.reload())}
-function updInstall(){if(!UPD.found)return updCheck(true);if(!confirm('Install VOID OS '+UPD.found.build+' now?\n\nYour files and settings are backed up first, and VOID OS restarts.'))return;updInstallHtml(UPD.found.html)}
+function updInstall(){if(!UPD.found)return updCheck(true);if(!confirm('Install VOID OS '+UPD.found.build+' now?\n\nYour files and settings are backed up first, and VOID OS restarts.'))return;updInstallHtml(UPD.found.html,UPD.found.sig)}
 /* "Install from a file" now installs in the browser too */
-installUpdate=function(){pickFile('.html,.htm',async(name,html)=>{if(!/id="kernel"/.test(html)||!/VOID OS/.test(html))return toast('That file is not a VOID OS update. Choose a VOID_OS.html file.');
+installUpdate=function(){el('input',{type:'file',multiple:true,accept:'.html,.htm,.sig',async onchange(){const fs=[...this.files],hf=fs.find(f=>/\.html?$/i.test(f.name)),sf=fs.find(f=>/\.sig$/i.test(f.name));
+ if(!hf||!sf)return toast('Choose both files at once: VOID_OS.html and VOID_OS.html.sig');if(hf.size>64e6)return toast('That file is too large to be an update');
+ let html;try{html=new TextDecoder('utf-8',{fatal:true}).decode(await hf.arrayBuffer())}catch{return toast('That file is not valid text')}const sig=(await sf.text()).trim();
+ if(!/id="kernel"/.test(html)||!/VOID OS/.test(html))return toast('That file is not a VOID OS update. Choose a VOID_OS.html file.');
+ if(!await updVerify(html,sig))return toast('That update is not signed with the VOID OS key, so it was not installed');
  const b=buildOf(html)||'unknown';if(b!=='unknown'&&!verNewer(b,VOID_BUILD)&&!confirm('This file is version '+b+', which is not newer than the one you have ('+VOID_BUILD+'). Install it anyway?'))return;
- if(!confirm('Install VOID OS '+b+'?\n\nYour files and settings are backed up first, and VOID OS restarts.'))return;updInstallHtml(html)})};
+ if(!confirm('Install VOID OS '+b+'?\n\nYour files and settings are backed up first, and VOID OS restarts.'))return;updInstallHtml(html,sig)}}).click()};
 /* taskbar button next to Wi-Fi, shown when an update is ready */
 {const tb=el('button',{type:'button',className:'tb',id:'updbtn',title:'Update ready',ariaLabel:'Update ready',hidden:true});tb.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8M8.5 12.5L12 16l3.5-3.5"/></svg><i class="upd-dot"></i>';
  $('#tray').prepend(tb);if(!UPD_ON)tb.style.display='none';const pp=el('div',{id:'updpop',className:'pop'});$('#desktop').append(pp);tb.onclick=e=>{e.stopPropagation();pop('#updpop',updPanel)}}
@@ -7518,6 +7526,7 @@ const VC_GIPHY='EoSPnqgUuQZwGGhSbHoNj2wokddB0PdW';
 const VC_ADMINS=['67cfdbad27c5b865','b2e4a626e6c8f5f1'];
 const vcIsAdmin=u=>VC_ADMINS.includes(u);
 const vcAmAdmin=()=>!!ME.id&&vcIsAdmin(ME.id);
+const vcFileUrlOK=s=>{try{const u=new URL(String(s));return u.protocol==='https:'&&(u.origin===new URL(vcBase()).origin||/^\/file\/[A-Za-z0-9_-]{4,}/.test(u.pathname))}catch{return false}};
 const vcBase=()=>((S.set.chatUrl||'').trim()||VC.url).replace(/\/?$/,'/');
 const vcClean=t=>String(t??'').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,'').trim().slice(0,500);
 const vcBanOK=a=>typeof a==='string'&&a.length<5800&&/^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(a);
@@ -7559,15 +7568,24 @@ async function acCreate(handle,display,pw,stay){const salt=crypto.getRandomValue
  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await pwKey(pw,salt),TE.encode(JSON.stringify(privs)));
  const acct={v:1,handle,code:handle+'-'+tag,display,pk,dpk,salt:b64(salt),iv:b64(iv),c:b64(c),made:Date.now()};
  acWrite(acct);await acLogin(acct,privs,stay);return acct}
-async function acLogin(acct,privs,stay){ME.acct=acct;ME.id=await idOf(acct.pk);await acUnlockWith(privs);if(S.set.chatOn!==false){VC.loading=true;VC.loadT0=Date.now()}
- if(stay)try{localStorage.setItem(sessKey(),JSON.stringify(privs))}catch{}else try{localStorage.removeItem(sessKey())}catch{}
+/* staying signed in keeps the two keys as non-extractable CryptoKeys in IndexedDB: scripts can use them here but cannot read them out, and they are never written as text */
+const sessIdb=(mode,fn)=>new Promise(ok=>{if(!idb)return ok(null);try{const t=idb.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>ok(q?.result??null);t.onerror=t.onabort=()=>ok(null)}catch{ok(null)}});
+const sessSave=()=>sessIdb('readwrite',st=>st.put({sk:ME.sk,dk:ME.dk},sessKey()));
+const sessClear=()=>{try{localStorage.removeItem(sessKey())}catch{}return sessIdb('readwrite',st=>st.delete(sessKey()))};
+const sessLoad=async()=>{const v=await sessIdb('readonly',st=>st.get(sessKey()));return v&&v.sk instanceof CryptoKey&&v.dk instanceof CryptoKey?v:null};
+async function acLogin(acct,privs,stay){ME.acct=acct;ME.id=await idOf(acct.pk);if(privs)await acUnlockWith(privs);if(S.set.chatOn!==false){VC.loading=true;VC.loadT0=Date.now()}
+ if(stay)await sessSave();else await sessClear();
  vcLoadAll();vcConnect();vcEmit()}
 async function acPassword(acct,pw){const k=await pwKey(pw,ub64(acct.salt));const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(acct.iv)},k,ub64(acct.c));return JSON.parse(TD.decode(p))}
 async function acChangePw(oldPw,newPw){const privs=await acPassword(ME.acct,oldPw);const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await pwKey(newPw,salt),TE.encode(JSON.stringify(privs)));Object.assign(ME.acct,{salt:b64(salt),iv:b64(iv),c:b64(c)});acWrite(ME.acct)}
-function acLogout(){if(CALL.on)callLeave();vcDisconnect();try{localStorage.removeItem(sessKey())}catch{}ME.sk=ME.dk=null;ME.id=null;ME.acct=null;VC.rooms={};VC.friends={};vcEmit()}
+function acLogout(){if(CALL.on)callLeave();vcDisconnect();sessClear();ME.sk=ME.dk=null;ME.id=null;ME.acct=null;VC.rooms={};VC.friends={};vcEmit()}
 async function acBoot(){try{await acBoot1()}finally{VC.booted=true;vcEmit()}}
-async function acBoot1(){const a=acRead();if(!a)return;let privs=null;try{privs=JSON.parse(localStorage.getItem(sessKey())||'null')}catch{}if(!privs){ME.acct=null;VC.locked=a;vcEmit();return}try{await acLogin(a,privs,true)}catch{VC.locked=a;vcEmit()}}
+async function acBoot1(){const a=acRead();if(!a)return;const keys=await sessLoad();
+ if(keys){try{ME.sk=keys.sk;ME.dk=keys.dk;await acLogin(a,null,true);return}catch{ME.sk=ME.dk=null}}
+ /* older versions kept the keys here as plain text: use them once, then delete them */
+ let privs=null;try{privs=JSON.parse(localStorage.getItem(sessKey())||'null')}catch{}try{localStorage.removeItem(sessKey())}catch{}
+ if(!privs){ME.acct=null;VC.locked=a;vcEmit();return}try{await acLogin(a,privs,true)}catch{VC.locked=a;vcEmit()}}
 /* ---------- signing and encryption on the wire ---------- */
 async function wireSign(obj){const body=JSON.stringify({...obj,u:ME.id,pk:ME.acct.pk,n:vcName(),ts:Date.now()});const s=b64(await crypto.subtle.sign(SIGN,ME.sk,TE.encode(body)));return JSON.stringify({v:2,b:body,s})}
 async function wireOpen(str){let o;try{o=JSON.parse(str)}catch{return{d:{k:'m',t:String(str||''),n:'Someone',u:'?'},ok:false}}
@@ -7676,8 +7694,8 @@ async function vcTake1(raw){if(!raw||raw.event!=='message'||!raw.id||!ME.id)retu
  if(kind==='gl'){if(room.kind!=='group'||!w.ok||u===ME.id)return;delete room.members[u];const g=VC.groups[room.id];if(g){delete g.members[u];vcStoreMeta()}vcPush(room,{id:raw.id,time,u,n,sys:n+' left the group'},false);return}
  if(find(raw.id))return;
  const m={id:raw.id,time,n,u,t:vcClean(d.t),ok:w.ok};if(d.r)m.r=String(d.r).slice(0,40);
- if(kind==='f'||kind==='ef'){const a=raw.attachment||{};if(!a.url)return;m.f={name:vcClean(kind==='ef'?d.fn:a.name).slice(0,120)||'file',type:String(kind==='ef'?d.ft||'':a.type||''),size:+(kind==='ef'?d.fs:a.size)||0,url:String(a.url),exp:(+a.expires||0)*1000,...(kind==='ef'?{iv:String(d.iv||'')}:{})}}
- else if(kind==='g'){const url=String(d.url||'');if(!/^https:\/\/[^\s"'<>]{4,600}$/.test(url))return;m.g={url,w:Math.min(+d.w||0,800),h:Math.min(+d.h||0,800)};m.t=''}
+ if(kind==='f'||kind==='ef'){const a=raw.attachment||{};if(!a.url||!vcFileUrlOK(a.url))return;m.f={name:vcClean(kind==='ef'?d.fn:a.name).slice(0,120)||'file',type:String(kind==='ef'?d.ft||'':a.type||''),size:+(kind==='ef'?d.fs:a.size)||0,url:String(a.url),exp:(+a.expires||0)*1000,...(kind==='ef'?{iv:String(d.iv||'')}:{})}}
+ else if(kind==='g'){const url=String(d.url||'');if(!/^https:\/\/([a-z0-9-]+\.)*(giphy|tenor)\.com\/[^\s"'<>]{1,600}$/i.test(url))return;m.g={url,w:Math.min(+d.w||0,800),h:Math.min(+d.h||0,800)};m.t=''}
  else if(kind==='poll'){const o=(Array.isArray(d.o)?d.o:[]).map(x=>vcClean(x).slice(0,80)).filter(Boolean).slice(0,6);if(!m.t||o.length<2)return;m.poll=o}
  else if(!m.t)return;
  vcPush(room,m,true);
@@ -7825,6 +7843,8 @@ function vcRich(t,big){const out=[];const N=vcMentionNames();const re=new RegExp
   i=m.index+m[0].length}
  if(i<t.length)plain(t.slice(i));return out}
 /* link previews under a message: pictures, videos, YouTube and GIPHY play in place, other sites get a small card */
+/* pictures and videos only load by themselves from a few well-known hosts; anywhere else gets a link card, so a message cannot make your browser contact a stranger's server */
+const embOK=h=>/(^|\.)(giphy\.com|tenor\.com|imgur\.com|discordapp\.com|discordapp\.net|redd\.it|wikimedia\.org|githubusercontent\.com)$/i.test(h);
 function vcEmbeds(t,lb){if(S.set.chatEmbeds===false||!t)return[];const out=[],seen=new Set();
  for(const raw of(t.match(/https:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g)||[]).slice(0,3)){if(out.length>=2)break;let u;try{u=new URL(raw)}catch{continue}if(seen.has(u.href))continue;seen.add(u.href);
   const h=u.hostname.replace(/^www\./,''),ph=u.pathname;let yt=null,gp=null;
@@ -7832,9 +7852,9 @@ function vcEmbeds(t,lb){if(S.set.chatEmbeds===false||!t)return[];const out=[],se
   if(yt&&!/^[\w-]{6,15}$/.test(yt))yt=null;
   if(h==='giphy.com'){const q=ph.match(/^\/(?:gifs|stickers)\/(?:.*-)?([A-Za-z0-9]{8,})\/?$/)||ph.match(/^\/(?:media|embed)\/([A-Za-z0-9]{8,})/);if(q)gp=q[1]}
   if(yt){const c=el('div',{className:'vx-emb yt'}),th=el('button',{type:'button',className:'vx-yt',title:'Play video',ariaLabel:'Play video'});th.append(el('img',{src:'https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg',alt:'',loading:'lazy'}),el('span',{className:'vx-play'}));th.onclick=()=>{const f=el('iframe',{src:'https://www.youtube-nocookie.com/embed/'+yt+'?autoplay=1&rel=0',allow:'autoplay; encrypted-media; picture-in-picture; fullscreen',allowFullscreen:true,title:'YouTube video'});f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');th.replaceWith(f)};c.append(el('small',{textContent:'YouTube'}),th);out.push(c);continue}
-  const imgSrc=gp?'https://media.giphy.com/media/'+gp+'/giphy.gif':/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(ph)?u.href:null;
+  const imgSrc=gp?'https://media.giphy.com/media/'+gp+'/giphy.gif':/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(ph)&&embOK(h)?u.href:null;
   if(imgSrc){const im=el('img',{className:'dc-gif vx-embimg',src:imgSrc,alt:'',loading:'lazy',referrerPolicy:'no-referrer'});im.onerror=()=>im.remove();im.onclick=()=>lb?lb(imgSrc):window.open(u.href,'_blank','noopener');out.push(im);continue}
-  if(/\.(mp4|webm|mov|m4v)$/i.test(ph)){const v=el('video',{className:'vx-embvid',src:u.href,controls:true,preload:'metadata',playsInline:true});v.setAttribute('referrerpolicy','no-referrer');v.onerror=()=>v.remove();out.push(v);continue}
+  if(/\.(mp4|webm|mov|m4v)$/i.test(ph)&&embOK(h)){const v=el('video',{className:'vx-embvid',src:u.href,controls:true,preload:'metadata',playsInline:true});v.setAttribute('referrerpolicy','no-referrer');v.onerror=()=>v.remove();out.push(v);continue}
   const c=el('a',{className:'vx-emb site',href:u.href,target:'_blank',rel:'noopener noreferrer'});c.append(el('span',{className:'vx-ei',textContent:(h[0]||'?').toUpperCase()}),el('span',{className:'vx-et'},el('b',{textContent:h}),el('small',{textContent:(ph==='/'?'':ph.slice(0,60))+(u.search?'?…':'')||'Open link'})));out.push(c)}
  return out}
 const vcFreqKey='void-chat-emoji';

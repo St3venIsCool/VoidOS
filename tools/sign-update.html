@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VOID OS update signer</title>
+<style>body{font:15px system-ui,sans-serif;background:#171322;color:#eeeaf8;max-width:560px;margin:40px auto;padding:0 18px}
+h1{font-size:20px}label{display:block;margin:18px 0 6px;color:#b9b2cf}input,button{font:inherit}button{margin-top:22px;padding:10px 16px;border:0;border-radius:8px;background:#a78bfa;color:#171322;font-weight:600;cursor:pointer}
+#out{margin-top:16px;color:#9fe3b0;white-space:pre-wrap}.err{color:#ff8a9a!important}small{color:#8d86a5}</style></head><body>
+<h1>VOID OS update signer</h1>
+<p><small>Runs only in this tab. Nothing is uploaded anywhere. Open it from your own computer, and never put your key file on GitHub.</small></p>
+<label for="k">1. Your signing key (void-signing-key.json)</label><input id="k" type="file" accept=".json">
+<label for="f">2. The update file (VOID_OS.html)</label><input id="f" type="file" accept=".html,.htm">
+<button id="go">Sign and download VOID_OS.html.sig</button>
+<div id="out"></div>
+<script>
+const out=document.getElementById('out');
+document.getElementById('go').onclick=async()=>{
+  out.className='';out.textContent='';
+  try{
+    const kf=document.getElementById('k').files[0],hf=document.getElementById('f').files[0];
+    if(!kf||!hf)throw new Error('Choose both files first.');
+    const key=JSON.parse(await kf.text());
+    if(!key.priv)throw new Error('That is not a VOID OS signing key file.');
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await hf.arrayBuffer());
+    if(!/id="kernel"/.test(text)||!/VOID OS/.test(text))throw new Error('That does not look like a VOID OS file.');
+    const k=await crypto.subtle.importKey('jwk',key.priv,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+    const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},k,new TextEncoder().encode(text));
+    let bin='';for(const b of new Uint8Array(sig))bin+=String.fromCharCode(b);
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([btoa(bin)+'\n'],{type:'text/plain'}));a.download=hf.name+'.sig';a.click();
+    out.textContent='Done. Upload '+hf.name+' and '+hf.name+'.sig to your GitHub repository together.';
+  }catch(e){out.className='err';out.textContent=String(e.message||e)}
+};
+</script></body></html>
