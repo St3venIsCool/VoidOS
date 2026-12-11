@@ -1,6 +1,6 @@
 # VOID OS tests
 
-Smoke tests that load `VOID_OS.html` in a real browser with all network access blocked, so nothing touches the live relay.
+Smoke tests that build the page from `src/` and load it in a real browser with all network access blocked, so nothing touches the live relay.
 
 ```
 pip install playwright

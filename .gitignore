@@ -1,2 +1,3 @@
 void-signing-key.json
 *.key
+dist/

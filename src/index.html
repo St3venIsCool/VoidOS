@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script id="void-boot">@@include src/boot.js@@</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="hsl(var(--th) calc(var(--ts) * 28.3%) 10.4%)">
+<title>VOID OS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2222%22%20fill%3D%22%23171322%22/%3E%3Cpath%20d%3D%22M82.84%2041.2A34%2034%200%201%201%2058.8%2017.16%22%20fill%3D%22none%22%20stroke%3D%22%23a78bfa%22%20stroke-width%3D%2213%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2226%22%20r%3D%227.5%22%20fill%3D%22%23a78bfa%22/%3E%3C/svg%3E">
+<style id="cursorcss">
+@@include src/css/cursor.css@@
+</style>
+<style>
+@@include src/css/main.css@@
+</style>
+
+
+
+
+
+
+
+</head>
+<body>
+<div id="desktop">
+ <canvas id="live" aria-hidden="true" hidden></canvas><canvas id="live2" aria-hidden="true" hidden></canvas>
+ <div id="boot"><pre id="post"></pre><div class="bootlogo"><svg class="vlogo" viewBox="0 0 100 100" aria-hidden="true"><path d="M82.84 41.2A34 34 0 1 1 58.8 17.16" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><circle cx="74" cy="26" r="7.5" fill="currentColor"/></svg><strong>VOID</strong><div class="bootbar"><i></i></div><div id="bootmsg"></div></div></div>
+ <div id="mark"><strong><svg class="vlogo wall" viewBox="9 9 82 82" aria-hidden="true"><path d="M82.84 41.2A34 34 0 1 1 58.8 17.16" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><circle cx="74" cy="26" r="7.5" fill="currentColor"/></svg>VOID</strong></div>
+ <div id="icons"></div>
+ <aside id="hud" aria-label="Stats" hidden><div class="st-title">STATS</div><div id="hud-time"></div><div id="hud-date"></div>
+  <div class="stat"><span>Network</span><b id="s-net"></b></div><div class="stat"><span>Battery</span><b id="s-bat">N/A</b></div>
+  <div class="stat"><span>Session</span><b id="s-up"></b></div><div class="stat"><span>Open windows</span><b id="s-win">0</b></div><div id="s-more"></div><div id="hud-todo"></div></aside>
+ <div id="snap"></div><div id="exposebg"></div><div id="xlabels"></div><div id="xhint">Click a window, or use the arrow keys and Enter. Esc closes Task view.</div><div id="snapmenu" class="pop"></div><div id="night"></div><div id="veil" aria-live="polite"><div class="vspin"></div><span></span></div>
+ <div id="start" class="pop"><input id="filter" class="field" placeholder="Search for apps and files" autocomplete="off"><div class="st-h">Pinned</div><div id="grid"></div><div id="rec"><div class="st-h" id="rec-h">Recommended</div><div id="reclist"></div></div><div class="st-foot"><span id="st-user"></span><span><button class="btn" id="lockbtn">Lock</button> <button class="btn" id="pwrbtn">Power ▾</button><button id="offbtn" hidden></button></span></div></div>
+ <div id="quick" class="pop"></div><div id="vol" class="pop"></div><div id="net" class="pop"></div><div id="powermenu" class="pop pmenu" style="bottom:auto"></div><div id="cal" class="pop"></div><div id="notifs" class="pop"></div>
+ <div id="menu"></div><div id="toast" role="status"></div>
+ <nav id="taskbar"><button class="tb" id="startbtn" title="Start" aria-label="Start"><svg class="vlogo start" viewBox="0 0 100 100" aria-hidden="true"><path d="M82.84 41.2A34 34 0 1 1 58.8 17.16" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><circle cx="74" cy="26" r="7.5" fill="currentColor"/></svg></button><button class="tb" id="searchbtn" title="Search (Ctrl+K)" aria-label="Search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20.5 20.5"/></svg></button><button class="tb" id="viewbtn" title="Task view (Alt+T)" aria-label="Task view"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="12.5" height="12.5" rx="2.6"/><path d="M8 8V5.6A2.6 2.6 0 0 1 10.6 3h7.8A2.6 2.6 0 0 1 21 5.6v7.8a2.6 2.6 0 0 1-2.6 2.6h-2.9"/></svg></button><div id="tasks"></div>
+  <button class="tb" id="deskbtn" title="Show desktop (Alt+D)" aria-label="Show desktop"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21h6M12 17v4"/></svg></button><div id="tray" role="group" aria-label="System tray"><button class="tb" id="netbtn" title="Network" aria-label="Network"></button><button class="tb" id="volbtn" title="Volume" aria-label="Volume" hidden></button></div><button class="tb" id="notifbtn" title="Notifications" aria-label="Notifications"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span id="badge"></span></button><button class="tb" id="quickbtn" title="Quick settings" aria-label="Quick settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button><button class="tb" id="clock" title="Calendar"></button></nav>
+ <div id="search" class="overlay"><div id="searchbox"><input id="q" class="field" placeholder="Search apps and files, or type math like 12*8" autocomplete="off"><div id="results"></div><div class="sx-hint"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div></div></div>
+ <div id="login" class="overlay" tabindex="-1" aria-label="Sign in"><div class="lg-clock"><div id="login-time"></div><div id="login-date"></div><div id="lg-sec" aria-hidden="true"><i></i></div><div class="lg-hint">Click or press any key</div></div><div class="lg-panel"><div class="avatar-wrap"><svg class="lg-ring" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="180" d="M50 4a46 46 0 1 1 0 92a46 46 0 1 1 0-92"/></svg><div class="avatar" id="avatar"></div></div><div id="login-greet"></div><b id="login-name"></b><div class="lg-form"><input id="pin" class="field" type="password" inputmode="numeric" maxlength="12" placeholder="PIN" autocomplete="off" aria-label="PIN" hidden><button class="btn main" id="signin" type="button">Sign in</button><div id="lg-msg" role="alert"></div></div></div><div class="lg-status"><svg class="vlogo lgmark" viewBox="0 0 100 100" aria-hidden="true"><path d="M82.84 41.2A34 34 0 1 1 58.8 17.16" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><circle cx="74" cy="26" r="7.5" fill="currentColor"/></svg><span id="lg-net"></span><span id="lg-bat"></span><span>VOID OS</span></div><div class="lpower"><button class="lbtn" id="l-restart" title="Restart" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8a8 8 0 1 0 1 5M19 3v5h-5"/></svg></button><button class="lbtn" id="l-off" title="Shut down" aria-label="Shut down"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg></button></div></div>
+ <div id="sleep" class="overlay"><p>Sleeping. Press any key or click to wake.</p></div>
+ <div id="lock" class="overlay"><h1 id="lock-time"></h1><div id="lock-date"></div><p class="muted">Screen cover only. This is not password protection.</p><button class="btn main" id="unlock">Unlock</button></div>
+ <div id="off" class="overlay"><svg class="vlogo big" viewBox="0 0 100 100" aria-hidden="true"><path d="M82.84 41.2A34 34 0 1 1 58.8 17.16" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><circle cx="74" cy="26" r="7.5" fill="currentColor"/></svg><h1>VOID OS</h1><p class="muted">Session ended.</p><button class="btn main" id="bootbtn">Start session</button></div>
+</div>
+<script type="text/plain" id="daze-frames">@@include src/assets/daze-frames.txt@@</script>
+<script type="text/plain" id="daze-mp3">@@include src/assets/daze-mp3.txt@@</script>
+<script type="module" id="kernel">
+@@include src/kernel/01-core.js@@
+@@include src/kernel/02-zdrive.js@@
+@@include src/kernel/03-code-files.js@@
+@@include src/kernel/04-web-game-loader.js@@
+@@include src/kernel/05-apps-core.js@@
+@@include src/kernel/06-shell.js@@
+@@include src/kernel/07-accounts-desktops.js@@
+@@include src/kernel/08-settings.js@@
+@@include src/kernel/09-media.js@@
+@@include src/kernel/10-clicker.js@@
+@@include src/kernel/11-games.js@@
+@@include src/kernel/12-games-more.js@@
+@@include src/kernel/13-app-store.js@@
+@@include src/kernel/14-setup-backups.js@@
+@@include src/kernel/15-start-quick-settings.js@@
+@@include src/kernel/16-updater.js@@
+@@include src/kernel/17-voidcord-core.js@@
+@@include src/kernel/18-voidcord-ui.js@@
+@@include src/kernel/19-whats-new.js@@
+@@include src/kernel/20-task-manager.js@@
+</script>
+</body>
+</html>

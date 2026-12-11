@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VOID OS smoke tests. Run from anywhere:  python3 tests/run.py
+"""VOID OS smoke tests. Run from anywhere:  python3 tests/run.py   (tests the page built from src/; set VOID_FILE=path to test a specific file)
 Needs: pip install playwright   and a Chrome/Chromium (set CHROME=/path if not at /usr/bin/google-chrome).
 It serves a temporary copy of ../VOID_OS.html on localhost with network access blocked, so it never touches the real relay."""
 import os,sys,time,shutil,tempfile,threading,http.server,functools
@@ -10,7 +10,9 @@ TMP=tempfile.mkdtemp()
 ANCHOR="applyLook();applyPrefs();hud();tick();placeHud();tray();setInterval(tick,1000);save(false);boot();"
 EXPOSE=("globalThis.__t={apps,open,close,wins,S,get VC(){return VC}};"
         "globalThis.__c={ME,roomStore,roomKey,vcStoreMeta,get VC(){return VC}};")
-src=open(os.path.join(ROOT,'VOID_OS.html'),encoding='utf-8',newline='').read()
+sys.path.insert(0,os.path.join(ROOT,'tools'))
+from build import build        # tests run against what src/ builds to, not the committed release file
+src=os.environ.get('VOID_FILE') and open(os.environ['VOID_FILE'],encoding='utf-8',newline='').read() or build()
 assert src.count(ANCHOR)==1,'startup line changed; update tests/run.py ANCHOR'
 open(os.path.join(TMP,'t.html'),'w',encoding='utf-8',newline='').write(src.replace(ANCHOR,EXPOSE+ANCHOR))
 H=functools.partial(http.server.SimpleHTTPRequestHandler,directory=TMP)
