@@ -20,20 +20,18 @@ tests/run.py                  browser smoke tests
 The kernel files are joined in order into one script, so they share one scope. They are not separate `import` modules yet, which is why a later file can use anything an earlier one defines.
 Rule of thumb: add new features as a new numbered file, and keep each file ending with a newline.
 
-## Updates are signed
+## Updates
 
-VOID OS only installs an update if `VOID_OS.html.sig` is a valid signature of
-`VOID_OS.html` made with the VOID OS signing key. The public half of the key is
-built into `src/boot.js`; the private half (`void-signing-key.json`) is never stored in this repository.
+Installed copies check `VOID_OS.html` in this repository (see `UPD_URL` in `src/kernel/16-updater.js`) and install it when the build number is higher. Updates are **not** signed any more, so anyone who can push to this repository can push code to every install. Keep two-factor authentication on the GitHub account.
+
+### One-time bridge for builds before .98
+
+Builds .97 and older still demand a signature. Build .98 is the first that doesn't, so **.98 must be signed once** or those installs will refuse it:
+open `tools/sign-update.html`, choose `void-signing-key.json` and the built `VOID_OS.html`, and upload the downloaded `VOID_OS.html.sig` next to it. After that, `tools/sign-update.html`, `tools/sign.mjs` and the `.sig` file can be deleted.
 
 ## Releasing a new version
 
 1. Edit files in `src/`, then `python3 tools/bump.py <new build number>` and update `VOID_NOTES` (in `src/kernel/16-updater.js`).
 2. `python3 tests/run.py` must pass.
 3. `python3 tools/build.py` writes `dist/VOID_OS.html`.
-4. Sign `dist/VOID_OS.html`, either way:
-   - open `tools/sign-update.html` in a browser, choose `void-signing-key.json` and the built file, and it downloads `VOID_OS.html.sig`; or
-   - run `node tools/sign.mjs dist/VOID_OS.html void-signing-key.json` and move the `.sig` next to the file.
-5. Put **both** `VOID_OS.html` and `VOID_OS.html.sig` in the repository root, commit, and push.
-
-Anything pushed without a matching signature is ignored by every install.
+4. Put it in the repository root as `VOID_OS.html`, commit, and push.
