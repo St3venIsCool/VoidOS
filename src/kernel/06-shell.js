@@ -353,7 +353,16 @@ async function power(kind){if(powering)return;closePops();if(XP)unexpose(null);
  if(kind==='restart')return location.reload();
  cover('off');v.className='';powering=false;$('#bootbtn').focus()}
 let signedIn=false,lgBusy=false,lgIdle;
-async function pinHash(p){const t='void-pin:'+p;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return'f'+(h>>>0).toString(16)}}
+/* PINs are stored salted and slow to guess (PBKDF2); older PINs (plain SHA-256) still work and are upgraded the next time they are typed */
+const pinHex=u=>[...u].map(x=>x.toString(16).padStart(2,'0')).join(''),pinUnhex=s=>Uint8Array.from(s.match(/../g)||[],h=>parseInt(h,16));
+async function pinKdf(p,salt,it){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},k,256))}
+async function pinLegacy(p){const t='void-pin:'+p;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return pinHex(new Uint8Array(b))}catch{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return'f'+(h>>>0).toString(16)}}
+async function pinHash(p){try{const salt=crypto.getRandomValues(new Uint8Array(16));return'pbk1:150000:'+pinHex(salt)+':'+pinHex(await pinKdf(p,salt,150000))}catch{return pinLegacy(p)}}
+async function pinCheck(p,stored){if(!stored)return true;if(stored.startsWith('pbk1:')){const[,it,s,h]=stored.split(':');try{const d=pinHex(await pinKdf(p,pinUnhex(s),+it));let x=d.length^h.length;for(let i=0;i<d.length;i++)x|=d.charCodeAt(i)^(h.charCodeAt(i)||0);return x===0}catch{return false}}return await pinLegacy(p)===stored}
+/* too many wrong PINs make you wait: 5 wrong = 30 s, 8 = 5 min, 10 or more = 15 min */
+const pinFail=()=>{try{return JSON.parse(localStorage.getItem('void-pin-fail')||'{}')}catch{return{}}};
+const pinWait=()=>{const f=pinFail(),n=f.n|0,w=n>=10?9e5:n>=8?3e5:n>=5?3e4:0;return Math.max(0,Math.ceil(((f.t||0)+w-Date.now())/1000))};
+const pinNote=ok=>{try{if(ok)localStorage.removeItem('void-pin-fail');else localStorage.setItem('void-pin-fail',JSON.stringify({n:(pinFail().n|0)+1,t:Date.now()}))}catch{}};
 async function setPin(){const a=prompt('Choose a PIN (4 to 12 digits)');if(a===null)return;if(!/^\d{4,12}$/.test(a))return toast('A PIN must be 4 to 12 digits');const b=prompt('Type the same PIN again');if(b!==a)return toast('Those PINs did not match');setPref('pin',await pinHash(a));toast('PIN saved. You will need it to sign in and unlock.')}
 const greet=()=>{const h=new Date().getHours();return h>=5&&h<12?'Good morning':h>=12&&h<17?'Good afternoon':h>=17&&h<21?'Good evening':'Good night'};
 function lgStage(panel){const L=$('#login');L.classList.toggle('panel',panel);clearTimeout(lgIdle);
@@ -364,7 +373,9 @@ function showLogin(mode='signin'){const L=$('#login'),n=S.set.name,bt=$('#s-bat'
  $('#lg-net').innerHTML=svgI(navigator.onLine?'on':'off')+(navigator.onLine?'Connected':'Offline');$('#lg-bat').textContent=bt==='N/A'?'':'Battery '+bt;
  L.classList.remove('panel');cover('login');setTimeout(()=>L.focus({preventScroll:true}),50)}
 async function attempt(){if(lgBusy)return;const L=$('#login'),pin=$('#pin');lgBusy=true;
- if(S.set.pin&&await pinHash(pin.value)!==S.set.pin){lgBusy=false;$('#lg-msg').textContent=pin.value?'That PIN is incorrect. Try again.':'Enter your PIN';const p=$('.lg-panel');p.classList.remove('shake');void p.offsetWidth;p.classList.add('shake');sfx('error');pin.value='';pin.focus();return}
+ if(S.set.pin){const w=pinWait();if(w>0){lgBusy=false;$('#lg-msg').textContent='Too many wrong PINs. Try again in '+(w>90?Math.ceil(w/60)+' minutes':w+' seconds')+'.';pin.value='';return}}
+ if(S.set.pin&&!await pinCheck(pin.value,S.set.pin)){if(pin.value)pinNote(false);lgBusy=false;$('#lg-msg').textContent=pin.value?(pinWait()>0?'That PIN is incorrect. Too many tries: wait before the next one.':'That PIN is incorrect. Try again.'):'Enter your PIN';const p=$('.lg-panel');p.classList.remove('shake');void p.offsetWidth;p.classList.add('shake');sfx('error');pin.value='';pin.focus();return}
+ if(S.set.pin){pinNote(true);if(!S.set.pin.startsWith('pbk1:'))pinHash(pin.value).then(h=>setPref('pin',h)).catch(()=>{})}
  clearTimeout(lgIdle);const lockMode=L.dataset.mode==='lock';$('#signin').replaceChildren(el('span',{className:'spin'}),lockMode?'Unlocking':'Welcome');
  /* set the desktop up behind the sign-in screen first, so it is ready the moment the screen fades */
  if(!lockMode){signedIn=true;frozen=false;if(S.set.restoreSession)requestAnimationFrame(()=>setTimeout(restoreSession,30))}

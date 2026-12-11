@@ -75,7 +75,7 @@ setInterval(()=>{const W=wins.htmlplayer,on=!!(S.set.hpBoost&&W?.el?.isConnected
  addEventListener('pointerdown',e=>{if(strip.classList.contains('show')&&!XP&&!e.target.closest('#vdstrip,#viewbtn'))hideStrip()},true);
  const _vb=vdBtn;vdBtn=function(){_vb();const v=$('#viewbtn');if(!v)return;v.querySelector('.tv-n')?.remove();if(S.vds.length>1)v.append(el('span',{className:'tv-n',textContent:String(VD+1)}));v.title='Task view and desktops (Alt+T)';v.ariaLabel='Task view and desktops, on '+S.vds[VD]};vdBtn()}
 /* ================= v16: updates and automatic backups ================= */
-const VOID_BUILD='2026.12.11.99';const VOID_TAG='';
+const VOID_BUILD='2026.12.11.100';const VOID_TAG='';
 const buildOf=html=>(String(html).match(/const VOID_BUILD='([^']+)'/)||[])[1]||null;
 /* ---------- updates ---------- */
 function installUpdate(){pickFile('.html,.htm',async(name,html)=>{

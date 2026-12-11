@@ -9,12 +9,18 @@ CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
 TMP=tempfile.mkdtemp()
 ANCHOR="applyLook();applyPrefs();hud();tick();placeHud();tray();setInterval(tick,1000);save(false);boot();"
 EXPOSE=("globalThis.__t={apps,open,close,wins,S,get VC(){return VC}};"
-        "globalThis.__c={ME,roomStore,roomKey,vcStoreMeta,get VC(){return VC}};")
+        "globalThis.__c={ME,roomStore,roomKey,vcStoreMeta,get VC(){return VC}};"
+        "globalThis.__s={get S(){return S},save,BIGF,bkMake,bkList,bkRestore,pinHash,pinCheck,readZip,zipInflate,wins,open,close};")
 sys.path.insert(0,os.path.join(ROOT,'tools'))
 from build import build        # tests run against what src/ builds to, not the committed release file
 src=os.environ.get('VOID_FILE') and open(os.environ['VOID_FILE'],encoding='utf-8',newline='').read() or build()
 assert src.count(ANCHOR)==1,'startup line changed; update tests/run.py ANCHOR'
 open(os.path.join(TMP,'t.html'),'w',encoding='utf-8',newline='').write(src.replace(ANCHOR,EXPOSE+ANCHOR))
+import zipfile
+def _zip(name,entries):
+    with zipfile.ZipFile(os.path.join(TMP,name),'w',zipfile.ZIP_DEFLATED) as z:
+        for n,d in entries: z.writestr(n,d)
+_zip('ok.zip',[('game/index.html','<h1>hi</h1>')]);_zip('evil.zip',[('game/index.html','x'),('../../evil.txt','x')])
 H=functools.partial(http.server.SimpleHTTPRequestHandler,directory=TMP)
 H.log_message=lambda *a,**k:None
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H);PORT=srv.server_address[1];threading.Thread(target=srv.serve_forever,daemon=True).start()
@@ -81,6 +87,40 @@ with sync_playwright() as p:
     h=pg.evaluate("()=>({m:__c.VC.rooms.g.msgs.map(m=>m.text),f:!!__c.VC.friends.zz})") if ok else None
     check('history decrypts after reload',bool(h) and 'secret hello world' in h['m'] and h['f'],h)
     check('no page errors in the chat tests',not pg.errs,pg.errs)
+    # 4. backups restore big files as they were, and windows stay on screen
+    pg=page(b);pg.on('dialog',lambda d:d.accept());pg.goto(URL);time.sleep(3);dismiss(pg)
+    pg.evaluate("()=>{const S=__s.S;S.files.push({id:'t1',name:'small.txt',dir:'',text:'version one',t:1},{id:'t2',name:'big.txt',dir:'',text:'B'.repeat(__s.BIGF+1000),t:1});__s.save(false)}");time.sleep(2)
+    pg.evaluate("()=>__s.bkMake('Manual')");time.sleep(1)
+    pg.evaluate("()=>{const S=__s.S;S.files.find(f=>f.id==='t1').text='version TWO';S.files.find(f=>f.id==='t2').text='C'.repeat(__s.BIGF+2000);__s.save(false)}");time.sleep(1.5)
+    key=pg.evaluate("async()=>(await __s.bkList()).find(x=>x.reason==='Manual').key")
+    pg.evaluate("async k=>{await __s.bkRestore(k)}",key);time.sleep(9)
+    st=None
+    for _ in range(15):
+        try: st=pg.evaluate("()=>__s.S.files.filter(f=>f.id==='t1'||f.id==='t2').map(f=>f.id+':'+(f.text.length>20?f.text.length+f.text[0]:f.text)).join(',')");break
+        except Exception: time.sleep(1)
+    check('restoring a backup brings back old versions, big files included',st=='t1:version one,t2:257000B',st)
+    pg=page(b);pg.goto(URL);time.sleep(3);dismiss(pg)
+    for a in ['files','notes','paint']: pg.evaluate("a=>__s.open(a)",a);time.sleep(1)
+    pg.set_viewport_size({'width':390,'height':780});time.sleep(1.5)
+    off=pg.evaluate("()=>Object.values(__s.wins).map(w=>w.el.getBoundingClientRect()).filter(r=>r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1).length")
+    check('windows stay fully on screen on a phone-size screen',off==0,off)
+    # 5. PIN storage, upgrade and lockout; zip limits
+    pg=page(b);pg.goto(URL);time.sleep(3);dismiss(pg)
+    r=pg.evaluate("async()=>{const s=await __s.pinHash('1234');return [s.startsWith('pbk1:'),await __s.pinCheck('1234',s),await __s.pinCheck('9999',s)]}")
+    check('PINs are stored salted and verify correctly',r==[True,True,False],r)
+    h=pg.evaluate("async()=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('void-pin:1234')))].map(x=>x.toString(16).padStart(2,'0')).join('')")
+    pg.evaluate("h=>{__s.S.set.pin=h;__s.save(false)}",h);time.sleep(1.5)
+    pg.reload();time.sleep(7);pg.keyboard.press('Space');time.sleep(2)
+    pg.locator('#pin').fill('1234');pg.get_by_role('button',name='Sign in').click();time.sleep(4)
+    check('an old-style PIN still works and is upgraded',pg.evaluate("(__s.S.set.pin||'').startsWith('pbk1:')"))
+    pg.reload();time.sleep(7);pg.keyboard.press('Space');time.sleep(2)
+    for i in range(5): pg.locator('#pin').fill('0000');pg.get_by_role('button',name='Sign in').click();time.sleep(1.1)
+    pg.locator('#pin').fill('1234');pg.get_by_role('button',name='Sign in').click();time.sleep(2)
+    check('five wrong PINs lock out even the right PIN',pg.evaluate("!!document.querySelector('#login.open')") and 'Too many' in pg.evaluate("document.querySelector('#lg-msg').textContent"))
+    pg=page(b);pg.goto(URL);time.sleep(3);dismiss(pg)
+    z=pg.evaluate("""async()=>{const o={};for(const n of ['ok','evil']){try{o[n]=(await __s.readZip(new File([await (await fetch('/'+n+'.zip')).arrayBuffer()],n+'.zip'))).length}catch(e){o[n]='refused'}}
+      try{const c=await new Response(new Blob([new Uint8Array(20e6)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).blob();await __s.zipInflate(c,5e6);o.bomb='not stopped'}catch(e){o.bomb='stopped'}return o}""")
+    check('a normal zip opens; unsafe paths and zip bombs are refused',z=={'ok':1,'evil':'refused','bomb':'stopped'},z)
     b.close()
 shutil.rmtree(TMP,ignore_errors=True)
 print('\n'+('ALL PASSED' if not fails else 'FAILED: '+', '.join(fails)));sys.exit(1 if fails else 0)

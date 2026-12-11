@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script id="void-boot">/* VOID OS updater: if a newer version was installed in this browser, start that one instead */
-(function(){var MINE='2026.12.11.99';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
+(function(){var MINE='2026.12.11.100';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
  var want=null;try{want=localStorage.getItem('void-update-build')}catch(e){}if(!want||!newer(want,MINE)||sessionStorage.getItem('void-update-skip')==='1'||location.hash==='#safe')return;
  window.__voidHandoff=true;var done=false,fail=function(){if(done)return;done=true;try{sessionStorage.setItem('void-update-skip','1')}catch(e){}location.reload()};setTimeout(fail,8000);
  try{var r=indexedDB.open('void-os',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=fail;r.onsuccess=function(){try{var st=r.result.transaction('kv').objectStore('kv'),q=st.get('void-update-html');q.onerror=fail;q.onsuccess=function(){var h=q.result;if(typeof h!=='string'||h.indexOf('id="kernel"')<0)return fail();done=true;r.result.close();document.open();document.write(h);document.close()}}catch(e){fail()}}}catch(e){fail()}})();
@@ -3823,13 +3823,16 @@ async function gameGet(name){return gameMemory.get(name)||gameStore('readonly',s
 async function gameDelete(name){gameMemory.delete(name);try{await gameStore('readwrite',s=>s.delete(name))}catch{}}
 function findEntry(paths){const pages=paths.filter(p=>/\.html?$/i.test(p)).sort((a,b)=>a.split('/').length-b.split('/').length||(/(^|\/)index\.html?$/i.test(b)-/(^|\/)index\.html?$/i.test(a)));return pages[0]}
 /* read every file out of a .zip (stored or deflate) */
-async function readZip(file){const buf=await file.arrayBuffer(),dv=new DataView(buf),u8=new Uint8Array(buf);let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
- if(e<0)throw new Error('That does not look like a zip file');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out=[],dec=new TextDecoder();
+/* unpacks one deflate entry but gives up past a size limit, so a tiny "zip bomb" cannot fill memory */
+async function zipInflate(raw,limit){const rd=raw.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;if(n>limit){try{await rd.cancel()}catch{}throw new Error('This zip is too big once unpacked (limit 1.5 GB)')}parts.push(value)}return new Blob(parts)}
+async function readZip(file){const buf=await file.arrayBuffer(),dv=new DataView(buf),u8=new Uint8Array(buf);let e=-1,budget=1.5e9;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('That does not look like a zip file');const n=dv.getUint16(e+10,true);if(n>20000)throw new Error('This zip has too many files (limit 20,000)');let p=dv.getUint32(e+16,true);const out=[],dec=new TextDecoder();
  for(let k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)break;const flag=dv.getUint16(p+8,true),method=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el_=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),name=dec.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+el_+cl;
   if(name.endsWith('/')||/^__MACOSX\//.test(name)||/(^|\/)\.DS_Store$/.test(name))continue;
+  if(/(^|[\/\\])\.\.([\/\\]|$)/.test(name)||/^([\/\\]|[A-Za-z]:)/.test(name))throw new Error('This zip has unsafe file paths, so it was not opened');
   if(flag&1)throw new Error('This zip is password protected');if(cs===0xffffffff||lo===0xffffffff)throw new Error('This zip is too large (Zip64). Unzip it and add the folder instead');
   const ln=dv.getUint16(lo+26,true),le=dv.getUint16(lo+28,true),start=lo+30+ln+le,raw=new Blob([u8.subarray(start,start+cs)]);let blob;
-  if(method===0)blob=raw;else if(method===8){blob=await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob()}else throw new Error('Unsupported zip compression in '+name);out.push([name,blob])}
+  if(method===0)blob=raw;else if(method===8){blob=await zipInflate(raw,budget)}else throw new Error('Unsupported zip compression in '+name);budget-=blob.size;if(budget<0)throw new Error('This zip is too big once unpacked (limit 1.5 GB)');out.push([name,blob])}
  if(!out.length)throw new Error('That zip is empty');return out}
 /* turn a list of [path, file] into a game: finds the page to start from and the folder it lives in */
 async function gameCollect(all,hint){const entry=findEntry(all.map(a=>a[0]));if(!entry)throw new Error('No index.html found. Pick the folder that has the game\u2019s index.html in it');
@@ -4349,7 +4352,7 @@ calculator:{name:'Calculator',icon:'±',w:340,h:540,build(b,W){b.classList.add('
 const BK_LS=k=>/^void-/.test(k)&&!/^void-(test-|update-)/.test(k);
 function backupData(){const ls={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(BK_LS(k))ls[k]=localStorage.getItem(k)}}catch{}return{...S,_voidLS:ls,_voidBuild:VOID_BUILD,_savedAt:Date.now()}}
 function exportBackup(){const d=new Date(),n='void-os-backup-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';download(n,JSON.stringify(backupData()));notify('Backup saved as '+n)}
-function restoreBackup(){pickFile('.json',(_,t)=>{try{const d=JSON.parse(t);if(!Array.isArray(d.files)||!d.files.every(f=>f&&typeof f.name==='string'&&typeof f.text==='string')||!d.files.every(f=>f.dir===undefined||typeof f.dir==='string')||(d.folders&&!(Array.isArray(d.folders)&&d.folders.every(x=>typeof x==='string')))||(d.marks&&!(Array.isArray(d.marks)&&d.marks.every(x=>/^(https?:\/\/|void:)/i.test(x))))||(d.trash&&!(Array.isArray(d.trash)&&d.trash.every(t=>t&&typeof t.name==='string'&&typeof t.dir==='string'&&Array.isArray(t.folders)&&Array.isArray(t.files)&&t.files.every(f=>typeof f.name==='string'&&typeof f.text==='string'))))||!Array.isArray(d.todos)||!Array.isArray(d.links))throw 0;if(!confirm('Replace everything in VOID OS with this backup?'))return;const ls=d._voidLS&&typeof d._voidLS==='object'?d._voidLS:null;delete d._voidLS;delete d._voidBuild;delete d._savedAt;if(ls)try{for(const[k,v]of Object.entries(ls))if(BK_LS(k)&&typeof v==='string')localStorage.setItem(k,v)}catch{}S={...defaults(),...d,set:cleanPrefs(d.set),links:[],marks:[...new Set([...(d.marks||[]),...d.links.map(l=>l?.url).filter(u=>/^https?:\/\//i.test(u))])],best:d.best||{}};save();Object.keys(wins).forEach(k=>close(k));applyLook();applyPrefs();hud();drawDesktop(true);placeHud();notify('Backup restored'+(ls&&Object.keys(ls).some(k=>k.startsWith('void-chat'))?'. Restart Voidcord to sign in to your account.':''))}catch{toast('Not a valid VOID OS backup')}})}
+function restoreBackup(){pickFile('.json',(_,t)=>{try{const d=JSON.parse(t);if(!Array.isArray(d.files)||!d.files.every(f=>f&&typeof f.name==='string'&&typeof f.text==='string')||!d.files.every(f=>f.dir===undefined||typeof f.dir==='string')||(d.folders&&!(Array.isArray(d.folders)&&d.folders.every(x=>typeof x==='string')))||(d.marks&&!(Array.isArray(d.marks)&&d.marks.every(x=>/^(https?:\/\/|void:)/i.test(x))))||(d.trash&&!(Array.isArray(d.trash)&&d.trash.every(t=>t&&typeof t.name==='string'&&typeof t.dir==='string'&&Array.isArray(t.folders)&&Array.isArray(t.files)&&t.files.every(f=>typeof f.name==='string'&&typeof f.text==='string'))))||!Array.isArray(d.todos)||!Array.isArray(d.links))throw 0;if(!confirm('Replace everything in VOID OS with this backup?'))return;const ls=d._voidLS&&typeof d._voidLS==='object'?d._voidLS:null;delete d._voidLS;delete d._voidBuild;delete d._savedAt;if(ls)try{for(const[k,v]of Object.entries(ls))if(BK_LS(k)&&typeof v==='string')localStorage.setItem(k,v)}catch{}S={...defaults(),...d,set:cleanPrefs(d.set),links:[],marks:[...new Set([...(d.marks||[]),...d.links.map(l=>l?.url).filter(u=>/^https?:\/\//i.test(u))])],best:d.best||{}};/* a file from outside must not be able to point updates or chat at another server */S.set.updUrl='';S.set.chatUrl='';save();Object.keys(wins).forEach(k=>close(k));applyLook();applyPrefs();hud();drawDesktop(true);placeHud();notify('Backup restored'+(ls&&Object.keys(ls).some(k=>k.startsWith('void-chat'))?'. Restart Voidcord to sign in to your account.':''))}catch{toast('Not a valid VOID OS backup')}})}
 /* ---------- apps ---------- */
 const apps={
 files:{name:'File Explorer',icon:'🗀︎',w:900,h:580,build(b,W,arg){b.classList.add('termwrap','ux','fx');
@@ -5334,7 +5337,16 @@ async function power(kind){if(powering)return;closePops();if(XP)unexpose(null);
  if(kind==='restart')return location.reload();
  cover('off');v.className='';powering=false;$('#bootbtn').focus()}
 let signedIn=false,lgBusy=false,lgIdle;
-async function pinHash(p){const t='void-pin:'+p;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return'f'+(h>>>0).toString(16)}}
+/* PINs are stored salted and slow to guess (PBKDF2); older PINs (plain SHA-256) still work and are upgraded the next time they are typed */
+const pinHex=u=>[...u].map(x=>x.toString(16).padStart(2,'0')).join(''),pinUnhex=s=>Uint8Array.from(s.match(/../g)||[],h=>parseInt(h,16));
+async function pinKdf(p,salt,it){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},k,256))}
+async function pinLegacy(p){const t='void-pin:'+p;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return pinHex(new Uint8Array(b))}catch{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return'f'+(h>>>0).toString(16)}}
+async function pinHash(p){try{const salt=crypto.getRandomValues(new Uint8Array(16));return'pbk1:150000:'+pinHex(salt)+':'+pinHex(await pinKdf(p,salt,150000))}catch{return pinLegacy(p)}}
+async function pinCheck(p,stored){if(!stored)return true;if(stored.startsWith('pbk1:')){const[,it,s,h]=stored.split(':');try{const d=pinHex(await pinKdf(p,pinUnhex(s),+it));let x=d.length^h.length;for(let i=0;i<d.length;i++)x|=d.charCodeAt(i)^(h.charCodeAt(i)||0);return x===0}catch{return false}}return await pinLegacy(p)===stored}
+/* too many wrong PINs make you wait: 5 wrong = 30 s, 8 = 5 min, 10 or more = 15 min */
+const pinFail=()=>{try{return JSON.parse(localStorage.getItem('void-pin-fail')||'{}')}catch{return{}}};
+const pinWait=()=>{const f=pinFail(),n=f.n|0,w=n>=10?9e5:n>=8?3e5:n>=5?3e4:0;return Math.max(0,Math.ceil(((f.t||0)+w-Date.now())/1000))};
+const pinNote=ok=>{try{if(ok)localStorage.removeItem('void-pin-fail');else localStorage.setItem('void-pin-fail',JSON.stringify({n:(pinFail().n|0)+1,t:Date.now()}))}catch{}};
 async function setPin(){const a=prompt('Choose a PIN (4 to 12 digits)');if(a===null)return;if(!/^\d{4,12}$/.test(a))return toast('A PIN must be 4 to 12 digits');const b=prompt('Type the same PIN again');if(b!==a)return toast('Those PINs did not match');setPref('pin',await pinHash(a));toast('PIN saved. You will need it to sign in and unlock.')}
 const greet=()=>{const h=new Date().getHours();return h>=5&&h<12?'Good morning':h>=12&&h<17?'Good afternoon':h>=17&&h<21?'Good evening':'Good night'};
 function lgStage(panel){const L=$('#login');L.classList.toggle('panel',panel);clearTimeout(lgIdle);
@@ -5345,7 +5357,9 @@ function showLogin(mode='signin'){const L=$('#login'),n=S.set.name,bt=$('#s-bat'
  $('#lg-net').innerHTML=svgI(navigator.onLine?'on':'off')+(navigator.onLine?'Connected':'Offline');$('#lg-bat').textContent=bt==='N/A'?'':'Battery '+bt;
  L.classList.remove('panel');cover('login');setTimeout(()=>L.focus({preventScroll:true}),50)}
 async function attempt(){if(lgBusy)return;const L=$('#login'),pin=$('#pin');lgBusy=true;
- if(S.set.pin&&await pinHash(pin.value)!==S.set.pin){lgBusy=false;$('#lg-msg').textContent=pin.value?'That PIN is incorrect. Try again.':'Enter your PIN';const p=$('.lg-panel');p.classList.remove('shake');void p.offsetWidth;p.classList.add('shake');sfx('error');pin.value='';pin.focus();return}
+ if(S.set.pin){const w=pinWait();if(w>0){lgBusy=false;$('#lg-msg').textContent='Too many wrong PINs. Try again in '+(w>90?Math.ceil(w/60)+' minutes':w+' seconds')+'.';pin.value='';return}}
+ if(S.set.pin&&!await pinCheck(pin.value,S.set.pin)){if(pin.value)pinNote(false);lgBusy=false;$('#lg-msg').textContent=pin.value?(pinWait()>0?'That PIN is incorrect. Too many tries: wait before the next one.':'That PIN is incorrect. Try again.'):'Enter your PIN';const p=$('.lg-panel');p.classList.remove('shake');void p.offsetWidth;p.classList.add('shake');sfx('error');pin.value='';pin.focus();return}
+ if(S.set.pin){pinNote(true);if(!S.set.pin.startsWith('pbk1:'))pinHash(pin.value).then(h=>setPref('pin',h)).catch(()=>{})}
  clearTimeout(lgIdle);const lockMode=L.dataset.mode==='lock';$('#signin').replaceChildren(el('span',{className:'spin'}),lockMode?'Unlocking':'Welcome');
  /* set the desktop up behind the sign-in screen first, so it is ready the moment the screen fades */
  if(!lockMode){signedIn=true;frozen=false;if(S.set.restoreSession)requestAnimationFrame(()=>setTimeout(restoreSession,30))}
@@ -6331,7 +6345,7 @@ setInterval(()=>{const W=wins.htmlplayer,on=!!(S.set.hpBoost&&W?.el?.isConnected
  addEventListener('pointerdown',e=>{if(strip.classList.contains('show')&&!XP&&!e.target.closest('#vdstrip,#viewbtn'))hideStrip()},true);
  const _vb=vdBtn;vdBtn=function(){_vb();const v=$('#viewbtn');if(!v)return;v.querySelector('.tv-n')?.remove();if(S.vds.length>1)v.append(el('span',{className:'tv-n',textContent:String(VD+1)}));v.title='Task view and desktops (Alt+T)';v.ariaLabel='Task view and desktops, on '+S.vds[VD]};vdBtn()}
 /* ================= v16: updates and automatic backups ================= */
-const VOID_BUILD='2026.12.11.99';const VOID_TAG='';
+const VOID_BUILD='2026.12.11.100';const VOID_TAG='';
 const buildOf=html=>(String(html).match(/const VOID_BUILD='([^']+)'/)||[])[1]||null;
 /* ---------- updates ---------- */
 function installUpdate(){pickFile('.html,.htm',async(name,html)=>{
@@ -6568,7 +6582,7 @@ if(!S.vol50){if(S.set.volume===40)S.set.volume=50;S.vol50=1}
 /* power menu from Start: keep it next to the button and above Start */
 {const _pm=powerMenu;powerMenu=function(r){_pm(r);const p=$('#powermenu');p.style.zIndex=10004}}
 /* ================= v20: built-in updates ================= */
-const VOID_NOTES=["Restoring a backup now brings back big files (over 256 KB) as they were, not as they are now. Backups keep their own copy.","If the safety backup before a restore cannot be made, you are asked before the restore goes ahead.","Windows stay fully on screen when the browser window gets smaller, and return to their size when it grows again.","Removed about 120 KB of old game code that was no longer reachable.","Updates no longer need a signature file: publishing is just VOID_OS.html."];
+const VOID_NOTES=["Your PIN is now stored salted and slow to guess, and wrong guesses make you wait (5 wrong = 30 seconds). Your existing PIN keeps working and is upgraded the next time you type it.","Opening a zip is safer: zips with unsafe file paths are refused and a zip that unpacks to more than 1.5 GB is stopped.","A backup file from outside can no longer change where updates or chat connect to. Updates only come from https addresses."];
 const verNewer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
 const UPD={state:'idle',found:null,error:'',checked:S.updChecked||0};
 /* this copy is the newest one available here: forget any older stored update */
@@ -6593,7 +6607,7 @@ async function updPatched(url,html){try{const base=url.split('?')[0].replace(/[^
    const t=await fetch(base+p.file+bust,{cache:'no-store'});if(!t.ok)break;const next=applyPatch(out,await t.text());const nb=buildOf(next);
    if(!/id="kernel"/.test(next)||!nb||!verNewer(nb,cur))break;out=next;cur=nb}
   return out}catch{return html}}
-async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const url=((S.set.updUrl||'').trim()||UPD_URL);
+async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const cfg=(S.set.updUrl||'').trim(),url=/^https:\/\//i.test(cfg)?cfg:UPD_URL;
  UPD.state='checking';UPD.error='';updUI();
  try{const r=await fetch(url+(url.includes('?')?'&':'?')+'v='+Date.now(),{cache:'no-store'});if(r.status===404)throw new Error('No update has been published yet');if(!r.ok)throw new Error('The update server answered '+r.status);const buf=await r.arrayBuffer();let html;try{html=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{throw new Error('The update file is not valid text')}
   if(!/id="kernel"/.test(html)||!buildOf(html))throw new Error('The update server did not send a VOID OS file');

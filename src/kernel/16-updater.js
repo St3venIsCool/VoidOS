@@ -1,5 +1,5 @@
 /* ================= v20: built-in updates ================= */
-const VOID_NOTES=["Restoring a backup now brings back big files (over 256 KB) as they were, not as they are now. Backups keep their own copy.","If the safety backup before a restore cannot be made, you are asked before the restore goes ahead.","Windows stay fully on screen when the browser window gets smaller, and return to their size when it grows again.","Removed about 120 KB of old game code that was no longer reachable.","Updates no longer need a signature file: publishing is just VOID_OS.html."];
+const VOID_NOTES=["Your PIN is now stored salted and slow to guess, and wrong guesses make you wait (5 wrong = 30 seconds). Your existing PIN keeps working and is upgraded the next time you type it.","Opening a zip is safer: zips with unsafe file paths are refused and a zip that unpacks to more than 1.5 GB is stopped.","A backup file from outside can no longer change where updates or chat connect to. Updates only come from https addresses."];
 const verNewer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
 const UPD={state:'idle',found:null,error:'',checked:S.updChecked||0};
 /* this copy is the newest one available here: forget any older stored update */
@@ -24,7 +24,7 @@ async function updPatched(url,html){try{const base=url.split('?')[0].replace(/[^
    const t=await fetch(base+p.file+bust,{cache:'no-store'});if(!t.ok)break;const next=applyPatch(out,await t.text());const nb=buildOf(next);
    if(!/id="kernel"/.test(next)||!nb||!verNewer(nb,cur))break;out=next;cur=nb}
   return out}catch{return html}}
-async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const url=((S.set.updUrl||'').trim()||UPD_URL);
+async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const cfg=(S.set.updUrl||'').trim(),url=/^https:\/\//i.test(cfg)?cfg:UPD_URL;
  UPD.state='checking';UPD.error='';updUI();
  try{const r=await fetch(url+(url.includes('?')?'&':'?')+'v='+Date.now(),{cache:'no-store'});if(r.status===404)throw new Error('No update has been published yet');if(!r.ok)throw new Error('The update server answered '+r.status);const buf=await r.arrayBuffer();let html;try{html=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{throw new Error('The update file is not valid text')}
   if(!/id="kernel"/.test(html)||!buildOf(html))throw new Error('The update server did not send a VOID OS file');
