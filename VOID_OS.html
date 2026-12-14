@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script id="void-boot">/* VOID OS updater: if a newer version was installed in this browser, start that one instead */
-(function(){window.__voidHandoff=false;var MINE='2026.12.13.1';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
+(function(){window.__voidHandoff=false;var MINE='2026.12.14.1';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
  var want=null;try{want=localStorage.getItem('void-update-build')}catch(e){}if(!want||!newer(want,MINE)||sessionStorage.getItem('void-update-skip')==='1'||location.hash==='#safe')return;
  window.__voidHandoff=true;var done=false,fail=function(){if(done)return;done=true;try{sessionStorage.setItem('void-update-skip','1')}catch(e){}location.reload()};setTimeout(fail,8000);
  try{var r=indexedDB.open('void-os',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=fail;r.onsuccess=function(){try{var q=r.result.transaction('kv').objectStore('kv').get('void-update-html');q.onerror=fail;q.onsuccess=function(){var h=q.result;if(typeof h!=='string'||h.indexOf('id="kernel"')<0)return fail();done=true;r.result.close();document.open();document.write(h);document.close()}}catch(e){fail()}}}catch(e){fail()}})();
@@ -7519,7 +7519,7 @@ setInterval(()=>{const W=wins.htmlplayer,on=!!(S.set.hpBoost&&W?.el?.isConnected
  addEventListener('pointerdown',e=>{if(strip.classList.contains('show')&&!XP&&!e.target.closest('#vdstrip,#viewbtn'))hideStrip()},true);
  const _vb=vdBtn;vdBtn=function(){_vb();const v=$('#viewbtn');if(!v)return;v.querySelector('.tv-n')?.remove();if(S.vds.length>1)v.append(el('span',{className:'tv-n',textContent:String(VD+1)}));v.title='Task view and desktops (Alt+T)';v.ariaLabel='Task view and desktops, on '+S.vds[VD]};vdBtn()}
 /* ================= v16: updates and automatic backups ================= */
-const VOID_BUILD='2026.12.13.1';const VOID_TAG='';
+const VOID_BUILD='2026.12.14.1';const VOID_TAG='';
 const buildOf=html=>(String(html).match(/const VOID_BUILD='([^']+)'/)||[])[1]||null;
 /* ---------- updates ---------- */
 function installUpdate(){pickFile('.html,.htm',async(name,html)=>{
@@ -7746,13 +7746,13 @@ if(!S.vol50){if(S.set.volume===40)S.set.volume=50;S.vol50=1}
 /* power menu from Start: keep it next to the button and above Start */
 {const _pm=powerMenu;powerMenu=function(r){_pm(r);const p=$('#powermenu');p.style.zIndex=10004}}
 /* ================= v20: built-in updates ================= */
-const VOID_NOTES=["Voidcord: right-click message menu, compact hover bar, redone emoji and GIF pickers, no more emoji size jump."];
+const VOID_NOTES=["Setup has a new look, with previews and slide animations.", "Smoother opening and closing for menus, search, popups and buttons, including the PIN keypad.", "Tidier taskbar, Start menu and File Explorer.", "VoidWeb can use your own proxy (Settings > Apps > Proxy address).", "Fixed: update checks now look in the right place."];
 const verNewer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
 const UPD={state:'idle',found:null,error:'',checked:S.updChecked||0};
 /* this copy is the newest one available here: forget any older stored update */
 try{const st=localStorage.getItem('void-update-build');if(st&&verNewer(VOID_BUILD,st)){localStorage.removeItem('void-update-build');bkReq('readwrite',os=>os.delete('void-update-html')).catch(()=>{})}sessionStorage.removeItem('void-update-skip')}catch{}
 const notesOf=html=>{const m=String(html).match(/const VOID_NOTES=(\[[\s\S]*?\]);/);try{return m?JSON.parse(m[1]):[]}catch{return[]}};
-const UPD_URL='https://raw.githubusercontent.com/St3venIsCool/void-os-pub/main/VOID_OS.html';
+const UPD_URL='https://raw.githubusercontent.com/St3venIsCool/VoidOS/main/VOID_OS.html';
 /* online updates: VOID OS checks GitHub for a newer full VOID_OS.html */
 const UPD_ON=true;
 /* small updates: patches.json next to the file lists changes that are applied here, so a new version needs only a few KB on GitHub */
