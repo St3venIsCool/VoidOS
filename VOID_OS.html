@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script id="void-boot">/* VOID OS updater: if a newer version was installed in this browser, start that one instead */
-(function(){window.__voidHandoff=false;var MINE='2026.12.15.2';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
+(function(){window.__voidHandoff=false;var MINE='2026.12.15.3';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
  var want=null;try{want=localStorage.getItem('void-update-build')}catch(e){}if(!want||!newer(want,MINE)||sessionStorage.getItem('void-update-skip')==='1'||location.hash==='#safe')return;
  window.__voidHandoff=true;var done=false,fail=function(){if(done)return;done=true;try{sessionStorage.setItem('void-update-skip','1')}catch(e){}location.reload()};setTimeout(fail,8000);
  try{var r=indexedDB.open('void-os',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=fail;r.onsuccess=function(){try{var q=r.result.transaction('kv').objectStore('kv').get('void-update-html');q.onerror=fail;q.onsuccess=function(){var h=q.result;if(typeof h!=='string'||h.indexOf('id="kernel"')<0)return fail();done=true;r.result.close();document.open();document.write(h);document.close()}}catch(e){fail()}}}catch(e){fail()}})();
@@ -7807,7 +7807,7 @@ setInterval(()=>{const W=wins.htmlplayer,on=!!(S.set.hpBoost&&W?.el?.isConnected
  addEventListener('pointerdown',e=>{if(strip.classList.contains('show')&&!XP&&!e.target.closest('#vdstrip,#viewbtn'))hideStrip()},true);
  const _vb=vdBtn;vdBtn=function(){_vb();const v=$('#viewbtn');if(!v)return;v.querySelector('.tv-n')?.remove();if(S.vds.length>1)v.append(el('span',{className:'tv-n',textContent:String(VD+1)}));v.title='Task view and desktops (Alt+T)';v.ariaLabel='Task view and desktops, on '+S.vds[VD]};vdBtn()}
 /* ================= v16: updates and automatic backups ================= */
-const VOID_BUILD='2026.12.15.2';const VOID_TAG='';
+const VOID_BUILD='2026.12.15.3';const VOID_TAG='';
 const buildOf=html=>(String(html).match(/const VOID_BUILD='([^']+)'/)||[])[1]||null;
 /* ---------- updates ---------- */
 function installUpdate(){pickFile('.html,.htm',async(name,html)=>{
@@ -8061,7 +8061,8 @@ async function updPatched(url,html){try{const base=url.split('?')[0].replace(/[^
   return out}catch{return html}}
 async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const _cu=(S.set.updUrl||'').trim(),url=(_cu&&!/void-os-pub/i.test(_cu))?_cu:UPD_URL;
  UPD.state='checking';UPD.error='';updUI();
- try{const r=await fetch(url+(url.includes('?')?'&':'?')+'v='+Date.now(),{cache:'no-store'});if(r.status===404)throw new Error('No update has been published yet');if(!r.ok)throw new Error('The update server answered '+r.status);let html=await r.text();html=await updPatched(url,html);
+ try{let fu=url;try{const m=/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/.exec(url);if(m){const j=await fetch('https://api.github.com/repos/'+m[1]+'/'+m[2]+'/commits/'+m[3],{cache:'no-store',headers:{Accept:'application/vnd.github.sha'}});if(j.ok){const sha=(await j.text()).trim();if(/^[0-9a-f]{40}$/.test(sha))fu='https://raw.githubusercontent.com/'+m[1]+'/'+m[2]+'/'+sha+'/'+m[4]}}}catch{}
+ const r=await fetch(fu+(fu===url?(url.includes('?')?'&':'?')+'v='+Date.now():''),{cache:'no-store'});if(r.status===404)throw new Error('No update has been published yet');if(!r.ok)throw new Error('The update server answered '+r.status);let html=await r.text();html=await updPatched(url,html);
   if(!/id="kernel"/.test(html)||!buildOf(html))throw new Error('The update server did not send a VOID OS file');
   const b=buildOf(html);UPD.checked=S.updChecked=Date.now();save(false);
   if(verNewer(b,VOID_BUILD)){const isNew=UPD.found?.build!==b;UPD.found={build:b,notes:notesOf(html),html,size:html.length};UPD.state='ready';if(isNew&&!manual&&!window.voidHost?.installUpdate)(async()=>{try{await bkMake('Before update to '+b)}catch{}try{await bkReq('readwrite',os=>os.put(html,'void-update-html'));localStorage.setItem('void-update-build',b);notify('VOID OS '+b+' downloaded. It starts the next time you open VOID OS, or restart now in Settings.','settings')}catch{notify('VOID OS '+b+' is ready to install','settings')}})();else if(isNew&&!manual)notify('VOID OS '+b+' is ready to install','settings');if(manual)toast('Update found: VOID OS '+b)}
