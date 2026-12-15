@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script id="void-boot">/* VOID OS updater: if a newer version was installed in this browser, start that one instead */
-(function(){window.__voidHandoff=false;var MINE='2026.12.15.1';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
+(function(){window.__voidHandoff=false;var MINE='2026.12.15.2';function newer(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(var i=0;i<Math.max(a.length,b.length);i++){var x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false}
  var want=null;try{want=localStorage.getItem('void-update-build')}catch(e){}if(!want||!newer(want,MINE)||sessionStorage.getItem('void-update-skip')==='1'||location.hash==='#safe')return;
  window.__voidHandoff=true;var done=false,fail=function(){if(done)return;done=true;try{sessionStorage.setItem('void-update-skip','1')}catch(e){}location.reload()};setTimeout(fail,8000);
  try{var r=indexedDB.open('void-os',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=fail;r.onsuccess=function(){try{var q=r.result.transaction('kv').objectStore('kv').get('void-update-html');q.onerror=fail;q.onsuccess=function(){var h=q.result;if(typeof h!=='string'||h.indexOf('id="kernel"')<0)return fail();done=true;r.result.close();document.open();document.write(h);document.close()}}catch(e){fail()}}}catch(e){fail()}})();
@@ -7807,7 +7807,7 @@ setInterval(()=>{const W=wins.htmlplayer,on=!!(S.set.hpBoost&&W?.el?.isConnected
  addEventListener('pointerdown',e=>{if(strip.classList.contains('show')&&!XP&&!e.target.closest('#vdstrip,#viewbtn'))hideStrip()},true);
  const _vb=vdBtn;vdBtn=function(){_vb();const v=$('#viewbtn');if(!v)return;v.querySelector('.tv-n')?.remove();if(S.vds.length>1)v.append(el('span',{className:'tv-n',textContent:String(VD+1)}));v.title='Task view and desktops (Alt+T)';v.ariaLabel='Task view and desktops, on '+S.vds[VD]};vdBtn()}
 /* ================= v16: updates and automatic backups ================= */
-const VOID_BUILD='2026.12.15.1';const VOID_TAG='';
+const VOID_BUILD='2026.12.15.2';const VOID_TAG='';
 const buildOf=html=>(String(html).match(/const VOID_BUILD='([^']+)'/)||[])[1]||null;
 /* ---------- updates ---------- */
 function installUpdate(){pickFile('.html,.htm',async(name,html)=>{
@@ -7857,7 +7857,7 @@ const BK_UI=(R,sec,sw,seg,draw)=>{const list=el('div',{className:'bk-list'},el('
  const desk=!!window.voidHost?.installUpdate;
  return[sec(UPD_ON?'Updates':'Version',[R('VOID OS version',desk?'Desktop app':'Running in your browser',el('span',{className:'st2-val',textContent:VOID_BUILD})),
    ...(UPD_ON?[R('Status',updStatusText(),UPD.found?btn('Install and restart',updInstall,'btn main'):btn('Check for updates',()=>updCheck(true),'btn main')),
-   sw('autoUpd','Check for updates automatically','About every 6 hours while VOID OS is open. You choose when to install.')]:[]),
+   sw('autoUpd','Check for updates automatically','Every 30 minutes while VOID OS is open. New versions download by themselves and start the next time you open VOID OS.')]:[]),
    ...(desk?[R('Roll back','Go back to the version you had before the last update',btn('Roll back',rollbackUpdate,'btn'))]:
      (()=>{let st=null;try{st=localStorage.getItem('void-update-build')}catch{}return st?[R('Roll back','Go back to the version in your VOID_OS.html file',btn('Roll back',()=>{if(!confirm('Go back to the version in your VOID_OS.html file? Your files and settings stay as they are.'))return;try{localStorage.removeItem('void-update-build')}catch{}bkReq('readwrite',os=>os.delete('void-update-html')).finally(()=>flushSave(()=>location.reload()))},'btn'))]:[]})())]),
   sec('Automatic backups',[sw('autoBk','Back up automatically','Saves a copy of your files, settings and games in this browser'+(desk?' and in your Documents folder':'')),
@@ -8034,7 +8034,7 @@ if(!S.vol50){if(S.set.volume===40)S.set.volume=50;S.vol50=1}
 /* power menu from Start: keep it next to the button and above Start */
 {const _pm=powerMenu;powerMenu=function(r){_pm(r);const p=$('#powermenu');p.style.zIndex=10004}}
 /* ================= v20: built-in updates ================= */
-const VOID_NOTES=["Fresh “Nebula” look: windows glow softly in your theme color, with smoother controls and colored hover buttons.", "22 more apps in the App Store: Weather, Calendar, To Do, Sticky Notes, Budget, Habits, Camera, Piano, World Clock, Typing Test, Password Generator and Metronome, plus 2048, Minesweeper, Solitaire, Void Blocks, Sudoku, Void Flap, Brick Breaker, Checkers, Light Cycles and Void Clicker.", "The middle of the taskbar now stays centered, even on smaller screens.", "Live wallpaper remembers which one you picked when you turn it off and back on.", "Faster: idle games and timers no longer redraw dozens of times a second.", "Fixed: Start menu animations glitching when you click quickly, Paint and Photo Studio toolbars, the Unit Converter menu, the Media Player queue button, Snake’s Ready banner, empty space in games and tools, doubled voice-call button, and pop-ups piling up."];
+const VOID_NOTES=["Fresh “Nebula” look: windows glow softly in your theme color, with smoother controls and colored hover buttons.", "22 more apps in the App Store: Weather, Calendar, To Do, Sticky Notes, Budget, Habits, Camera, Piano, World Clock, Typing Test, Password Generator and Metronome, plus 2048, Minesweeper, Solitaire, Void Blocks, Sudoku, Void Flap, Brick Breaker, Checkers, Light Cycles and Void Clicker.", "The middle of the taskbar now stays centered, even on smaller screens.", "Live wallpaper remembers which one you picked when you turn it off and back on.", "Updates now download by themselves and start the next time you open VOID OS.", "Faster: idle games and timers no longer redraw dozens of times a second.", "Fixed: Start menu animations glitching when you click quickly, Paint and Photo Studio toolbars, the Unit Converter menu, the Media Player queue button, Snake’s Ready banner, empty space in games and tools, doubled voice-call button, and pop-ups piling up."];
 const verNewer=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
 const UPD={state:'idle',found:null,error:'',checked:S.updChecked||0};
 /* this copy is the newest one available here: forget any older stored update */
@@ -8059,12 +8059,12 @@ async function updPatched(url,html){try{const base=url.split('?')[0].replace(/[^
    const t=await fetch(base+p.file+bust,{cache:'no-store'});if(!t.ok)break;const next=applyPatch(out,await t.text());const nb=buildOf(next);
    if(!/id="kernel"/.test(next)||!nb||!verNewer(nb,cur))break;out=next;cur=nb}
   return out}catch{return html}}
-async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const url=((S.set.updUrl||'').trim()||UPD_URL);
+async function updCheck(manual){if(!UPD_ON||UPD.state==='checking'||UPD.state==='installing')return;const _cu=(S.set.updUrl||'').trim(),url=(_cu&&!/void-os-pub/i.test(_cu))?_cu:UPD_URL;
  UPD.state='checking';UPD.error='';updUI();
  try{const r=await fetch(url+(url.includes('?')?'&':'?')+'v='+Date.now(),{cache:'no-store'});if(r.status===404)throw new Error('No update has been published yet');if(!r.ok)throw new Error('The update server answered '+r.status);let html=await r.text();html=await updPatched(url,html);
   if(!/id="kernel"/.test(html)||!buildOf(html))throw new Error('The update server did not send a VOID OS file');
   const b=buildOf(html);UPD.checked=S.updChecked=Date.now();save(false);
-  if(verNewer(b,VOID_BUILD)){const isNew=UPD.found?.build!==b;UPD.found={build:b,notes:notesOf(html),html,size:html.length};UPD.state='ready';if(isNew&&!manual)notify('VOID OS '+b+' is ready to install','settings');if(manual)toast('Update found: VOID OS '+b)}
+  if(verNewer(b,VOID_BUILD)){const isNew=UPD.found?.build!==b;UPD.found={build:b,notes:notesOf(html),html,size:html.length};UPD.state='ready';if(isNew&&!manual&&!window.voidHost?.installUpdate)(async()=>{try{await bkMake('Before update to '+b)}catch{}try{await bkReq('readwrite',os=>os.put(html,'void-update-html'));localStorage.setItem('void-update-build',b);notify('VOID OS '+b+' downloaded. It starts the next time you open VOID OS, or restart now in Settings.','settings')}catch{notify('VOID OS '+b+' is ready to install','settings')}})();else if(isNew&&!manual)notify('VOID OS '+b+' is ready to install','settings');if(manual)toast('Update found: VOID OS '+b)}
   else{UPD.found=null;UPD.state='current';if(manual)toast('VOID OS is up to date')}}
  catch(e){UPD.state='error';UPD.error=String(e.message||e).replace(/^TypeError: /,'').replace(/Failed to fetch|NetworkError.*|Load failed/,'Could not reach the update server. Check your internet connection.');if(manual)toast('Could not check for updates: '+UPD.error)}
  updUI()}
@@ -8094,8 +8094,8 @@ function updUI(){const b=$('#updbtn');if(b){b.hidden=!UPD_ON||UPD.state!=='ready
  if($('#updpop')?.classList.contains('open'))updPanel($('#updpop'));const sl=document.querySelector('.upd-status');if(sl)sl.textContent=updStatusText()}
 const updStatusText=()=>({idle:'Not checked yet',nourl:'No update address set',checking:'Checking…',current:'No updates found'+(UPD.checked?' · checked '+new Date(UPD.checked).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''),ready:'VOID OS '+UPD.found?.build+' is ready',installing:'Installing…',error:'Problem: '+UPD.error})[UPD.state]||'';
 /* check a little after sign-in, then every 6 hours */
-setTimeout(()=>{if(UPD_ON&&S.set.autoUpd!==false&&navigator.onLine)updCheck(false)},25000);
-setInterval(()=>{if(UPD_ON&&S.set.autoUpd!==false&&navigator.onLine&&!document.hidden&&Date.now()-(UPD.checked||0)>6*36e5)updCheck(false)},10*60000);
+setTimeout(()=>{if(UPD_ON&&S.set.autoUpd!==false&&navigator.onLine)updCheck(false)},4000);
+setInterval(()=>{if(UPD_ON&&S.set.autoUpd!==false&&navigator.onLine&&!document.hidden&&Date.now()-(UPD.checked||0)>30*6e4)updCheck(false)},5*60000);
 
 /* ================= v24: Voidcord with accounts, friends, private messages and Global ================= */
 /* Everything travels through the VOID OS chat relay (a Cloudflare Worker). Accounts are key pairs made in this browser:
